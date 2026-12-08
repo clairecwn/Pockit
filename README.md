@@ -15,6 +15,7 @@ Pockit/
   ml/           Phase 2 plan for in-house models (not needed for the MVP)
   docs/         DEPLOY.md, step-by-step deployment
   .github/workflows/ci.yml   typecheck, test, build
+  docs/         deploy guide, roadmap
 ```
 
 ## Quick start
@@ -35,3 +36,4 @@ To put it on your phone, follow [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Roadmap
 
+Decisions, constraints and the roadmap (trip deadline, later accounts, monetisation, in-house models) are in [docs/ROADMAP.md](docs/ROADMAP.md). The ML plan is in [ml/README.md](ml/README.md).
