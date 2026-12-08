@@ -1,0 +1,840 @@
+{
+ "version": 1,
+ "note": "usuallyCheaperIn is set only where it is widely reported; omitted otherwise. Verify with a real price before relying on it.",
+ "brands": [
+  {
+   "name": "Asics",
+   "category": "shoes",
+   "origin": "JP",
+   "segment": "sports",
+   "usuallyCheaperIn": "JP"
+  },
+  {
+   "name": "Onitsuka Tiger",
+   "category": "shoes",
+   "origin": "JP",
+   "segment": "sports",
+   "usuallyCheaperIn": "JP"
+  },
+  {
+   "name": "Mizuno",
+   "category": "shoes",
+   "origin": "JP",
+   "segment": "sports"
+  },
+  {
+   "name": "Descente",
+   "category": "shoes",
+   "origin": "JP",
+   "segment": "sports"
+  },
+  {
+   "name": "Salomon",
+   "category": "shoes",
+   "origin": "FR",
+   "segment": "sports"
+  },
+  {
+   "name": "Adidas",
+   "category": "shoes",
+   "origin": "DE",
+   "segment": "sports"
+  },
+  {
+   "name": "Nike",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "New Balance",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "Puma",
+   "category": "shoes",
+   "origin": "DE",
+   "segment": "sports"
+  },
+  {
+   "name": "Converse",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "Vans",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "Hoka",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "On Running",
+   "category": "shoes",
+   "origin": "CH",
+   "segment": "sports"
+  },
+  {
+   "name": "Birkenstock",
+   "category": "shoes",
+   "origin": "DE",
+   "segment": "sports"
+  },
+  {
+   "name": "Crocs",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "Fila",
+   "category": "shoes",
+   "origin": "KR",
+   "segment": "sports"
+  },
+  {
+   "name": "Under Armour",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "Dr. Martens",
+   "category": "shoes",
+   "origin": "GB",
+   "segment": "fashion"
+  },
+  {
+   "name": "Ugg",
+   "category": "shoes",
+   "origin": "US",
+   "segment": "fashion"
+  },
+  {
+   "name": "Uniqlo",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "GU",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Muji",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Beams",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "United Arrows",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Nano Universe",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Workman",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Shimamura",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Zara",
+   "category": "clothing",
+   "origin": "ES",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "H&M",
+   "category": "clothing",
+   "origin": "SE",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Cotton On",
+   "category": "clothing",
+   "origin": "AU",
+   "segment": "fast-fashion"
+  },
+  {
+   "name": "Comme des Garcons",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Issey Miyake",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Yohji Yamamoto",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Sacai",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Kenzo",
+   "category": "clothing",
+   "origin": "FR",
+   "segment": "designer"
+  },
+  {
+   "name": "Maison Kitsune",
+   "category": "clothing",
+   "origin": "FR",
+   "segment": "designer"
+  },
+  {
+   "name": "A Bathing Ape",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Neighborhood",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Human Made",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Visvim",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Undercover",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Nanamica",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "designer"
+  },
+  {
+   "name": "Goldwin",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "sports"
+  },
+  {
+   "name": "The North Face",
+   "category": "clothing",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "Patagonia",
+   "category": "clothing",
+   "origin": "US",
+   "segment": "sports"
+  },
+  {
+   "name": "Mont-bell",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "sports"
+  },
+  {
+   "name": "Snow Peak",
+   "category": "clothing",
+   "origin": "JP",
+   "segment": "sports"
+  },
+  {
+   "name": "Lululemon",
+   "category": "clothing",
+   "origin": "CA",
+   "segment": "sports"
+  },
+  {
+   "name": "Arc'teryx",
+   "category": "clothing",
+   "origin": "CA",
+   "segment": "sports"
+  },
+  {
+   "name": "Porter (Yoshida & Co.)",
+   "category": "bags",
+   "origin": "JP",
+   "segment": "everyday",
+   "usuallyCheaperIn": "JP"
+  },
+  {
+   "name": "Anello",
+   "category": "bags",
+   "origin": "JP",
+   "segment": "everyday"
+  },
+  {
+   "name": "Herschel",
+   "category": "bags",
+   "origin": "CA",
+   "segment": "everyday"
+  },
+  {
+   "name": "Samsonite",
+   "category": "bags",
+   "origin": "US",
+   "segment": "everyday"
+  },
+  {
+   "name": "Tumi",
+   "category": "bags",
+   "origin": "US",
+   "segment": "everyday"
+  },
+  {
+   "name": "Longchamp",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "everyday"
+  },
+  {
+   "name": "Fjallraven Kanken",
+   "category": "bags",
+   "origin": "SE",
+   "segment": "everyday"
+  },
+  {
+   "name": "Coach",
+   "category": "bags",
+   "origin": "US",
+   "segment": "everyday"
+  },
+  {
+   "name": "Kate Spade",
+   "category": "bags",
+   "origin": "US",
+   "segment": "everyday"
+  },
+  {
+   "name": "Michael Kors",
+   "category": "bags",
+   "origin": "US",
+   "segment": "everyday"
+  },
+  {
+   "name": "Samantha Thavasa",
+   "category": "bags",
+   "origin": "JP",
+   "segment": "everyday"
+  },
+  {
+   "name": "Louis Vuitton",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "luxury"
+  },
+  {
+   "name": "Chanel",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "luxury"
+  },
+  {
+   "name": "Hermes",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "luxury"
+  },
+  {
+   "name": "Gucci",
+   "category": "bags",
+   "origin": "IT",
+   "segment": "luxury"
+  },
+  {
+   "name": "Prada",
+   "category": "bags",
+   "origin": "IT",
+   "segment": "luxury"
+  },
+  {
+   "name": "Dior",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "luxury"
+  },
+  {
+   "name": "Celine",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "luxury"
+  },
+  {
+   "name": "Bottega Veneta",
+   "category": "bags",
+   "origin": "IT",
+   "segment": "luxury"
+  },
+  {
+   "name": "Loewe",
+   "category": "bags",
+   "origin": "ES",
+   "segment": "luxury"
+  },
+  {
+   "name": "Fendi",
+   "category": "bags",
+   "origin": "IT",
+   "segment": "luxury"
+  },
+  {
+   "name": "Saint Laurent",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "luxury"
+  },
+  {
+   "name": "Balenciaga",
+   "category": "bags",
+   "origin": "ES",
+   "segment": "luxury"
+  },
+  {
+   "name": "Miu Miu",
+   "category": "bags",
+   "origin": "IT",
+   "segment": "luxury"
+  },
+  {
+   "name": "Burberry",
+   "category": "bags",
+   "origin": "GB",
+   "segment": "luxury"
+  },
+  {
+   "name": "Goyard",
+   "category": "bags",
+   "origin": "FR",
+   "segment": "luxury"
+  },
+  {
+   "name": "Cartier",
+   "category": "other",
+   "origin": "FR",
+   "segment": "luxury-jewellery"
+  },
+  {
+   "name": "Tiffany & Co.",
+   "category": "other",
+   "origin": "US",
+   "segment": "luxury-jewellery"
+  },
+  {
+   "name": "Mikimoto",
+   "category": "other",
+   "origin": "JP",
+   "segment": "luxury-jewellery"
+  },
+  {
+   "name": "Komehyo",
+   "category": "bags",
+   "origin": "JP",
+   "segment": "thrift"
+  },
+  {
+   "name": "2nd Street",
+   "category": "bags",
+   "origin": "JP",
+   "segment": "thrift"
+  },
+  {
+   "name": "Brand Off",
+   "category": "bags",
+   "origin": "JP",
+   "segment": "thrift"
+  },
+  {
+   "name": "Mercari",
+   "category": "bags",
+   "origin": "JP",
+   "segment": "thrift"
+  },
+  {
+   "name": "Kose",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty",
+   "usuallyCheaperIn": "JP"
+  },
+  {
+   "name": "Canmake",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty",
+   "usuallyCheaperIn": "JP"
+  },
+  {
+   "name": "Cezanne",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Koh Gen Do",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Kate Tokyo",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Rmk",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Suqqu",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Shu Uemura",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Hakuhodo",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Chikuhodo",
+   "category": "makeup",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "MAC",
+   "category": "makeup",
+   "origin": "CA",
+   "segment": "global"
+  },
+  {
+   "name": "NARS",
+   "category": "makeup",
+   "origin": "US",
+   "segment": "global"
+  },
+  {
+   "name": "Shiseido",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "SK-II",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Hada Labo",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty",
+   "usuallyCheaperIn": "JP"
+  },
+  {
+   "name": "Kanebo",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Sana",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Biore",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Rohto Skin Aqua",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Melano CC",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Curel",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Anessa",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Decorte",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Fancl",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Orbis",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "DHC",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Freeplus",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "Dr. Ci:Labo",
+   "category": "skincare",
+   "origin": "JP",
+   "segment": "jbeauty"
+  },
+  {
+   "name": "La Roche-Posay",
+   "category": "skincare",
+   "origin": "FR",
+   "segment": "global"
+  },
+  {
+   "name": "Cosrx",
+   "category": "skincare",
+   "origin": "KR",
+   "segment": "global"
+  },
+  {
+   "name": "Laneige",
+   "category": "skincare",
+   "origin": "KR",
+   "segment": "global"
+  },
+  {
+   "name": "Sulwhasoo",
+   "category": "skincare",
+   "origin": "KR",
+   "segment": "global"
+  },
+  {
+   "name": "Calbee",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Meiji",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Morinaga",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Glico",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Lotte",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Royce",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Tokyo Banana",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Shiroi Koibito Ishiya",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Kaldi Coffee Farm",
+   "category": "food",
+   "origin": "JP",
+   "segment": "food-retailer"
+  },
+  {
+   "name": "Nissin",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Maruyama Koyamaen Matcha",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Ippodo Tea",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Kikkoman",
+   "category": "food",
+   "origin": "JP",
+   "segment": "snacks"
+  },
+  {
+   "name": "Sony",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Nintendo",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Panasonic",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Casio",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Canon",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Nikon",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Fujifilm",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Zojirushi",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Pokemon Center",
+   "category": "electronics",
+   "origin": "JP",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Apple",
+   "category": "electronics",
+   "origin": "US",
+   "segment": "mainstream"
+  },
+  {
+   "name": "Dyson",
+   "category": "electronics",
+   "origin": "GB",
+   "segment": "mainstream"
+  }
+ ]
+}

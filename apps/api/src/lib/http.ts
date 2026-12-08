@@ -1,0 +1,35 @@
+import { AppError } from "./errors";
+
+export type Fetcher = typeof fetch;
+
+/** Late-bound so tests can stub globalThis.fetch. */
+export const defaultFetch: Fetcher = (input, init) => fetch(input, init);
+
+/**
+ * fetch with a timeout. Errors carry only the provider name and status, never the URL
+ * (URLs may contain API keys).
+ */
+export async function fetchJson(
+  f: Fetcher,
+  provider: string,
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 8000,
+): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await f(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new AppError(504, "upstream_timeout", `${provider} timed out`);
+    }
+    throw new AppError(502, "upstream_unreachable", `${provider} is unreachable`);
+  }
+  if (res.status === 429) throw new AppError(429, "upstream_rate_limited", `${provider} rate limit reached`);
+  if (!res.ok) throw new AppError(502, "upstream_error", `${provider} returned HTTP ${res.status}`);
+  try {
+    return await res.json();
+  } catch {
+    throw new AppError(502, "upstream_invalid", `${provider} returned invalid JSON`);
+  }
+}

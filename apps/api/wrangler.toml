@@ -1,0 +1,10 @@
+name = "pockit-api"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Origin of the web app allowed by CORS. Comma-separate several; "*" allows any.
+ALLOWED_ORIGIN = "*"
+
+# Secrets (set with `wrangler secret put <NAME>`, see README):
+#   GEMINI_API_KEY, RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER (optional)

@@ -1,0 +1,76 @@
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import type { FxRate, ProductGuess, ScanLog } from "@pockit/shared";
+
+export interface SavedSgPrice {
+  key: string;
+  amount: number; // in home currency
+  currency: string;
+  at: string;
+}
+
+interface PockitDB extends DBSchema {
+  scans: { key: string; value: ScanLog; indexes: { "by-at": string } };
+  sgPrices: { key: string; value: SavedSgPrice };
+  fx: { key: string; value: FxRate };
+}
+
+let dbp: Promise<IDBPDatabase<PockitDB>> | null = null;
+
+export function getDb() {
+  dbp ??= openDB<PockitDB>("pockit", 1, {
+    upgrade(db) {
+      db.createObjectStore("scans", { keyPath: "id" }).createIndex("by-at", "at");
+      db.createObjectStore("sgPrices", { keyPath: "key" });
+      db.createObjectStore("fx"); // out-of-line key "FROM>TO"
+    },
+  });
+  return dbp;
+}
+
+/** Stable key for "same product" across scans: barcode if present, else normalised brand+name. */
+export function productKey(g: Pick<ProductGuess, "brand" | "name" | "barcode">): string {
+  if (g.barcode) return `bc:${g.barcode}`;
+  return `nm:${[g.brand ?? "", g.name].join(" ").toLowerCase().replace(/\s+/g, " ").trim()}`;
+}
+
+export async function putScan(log: ScanLog): Promise<void> {
+  await (await getDb()).put("scans", log);
+}
+
+export async function listScans(): Promise<ScanLog[]> {
+  const all = await (await getDb()).getAllFromIndex("scans", "by-at");
+  return all.reverse();
+}
+
+export async function exportScansJson(): Promise<string> {
+  return JSON.stringify({ app: "pockit", exportedAt: new Date().toISOString(), scans: await listScans() }, null, 2);
+}
+
+export async function saveSgPrice(guess: Pick<ProductGuess, "brand" | "name" | "barcode">, amount: number, currency: string): Promise<void> {
+  await (await getDb()).put("sgPrices", { key: productKey(guess), amount, currency, at: new Date().toISOString() });
+}
+
+export async function getSgPrice(guess: Pick<ProductGuess, "brand" | "name" | "barcode">): Promise<SavedSgPrice | undefined> {
+  return (await getDb()).get("sgPrices", productKey(guess));
+}
+
+const fxKey = (from: string, to: string) => `${from}>${to}`;
+
+export async function cacheFx(rate: FxRate): Promise<void> {
+  await (await getDb()).put("fx", rate, fxKey(rate.from, rate.to));
+}
+
+export async function getCachedFx(from: string, to: string): Promise<FxRate | undefined> {
+  return (await getDb()).get("fx", fxKey(from, to));
+}
+
+/** Test helper: close the connection and wipe the database. */
+export async function resetDbForTests(): Promise<void> {
+  if (dbp) (await dbp).close();
+  dbp = null;
+  await new Promise<void>((resolve, reject) => {
+    const r = indexedDB.deleteDatabase("pockit");
+    r.onsuccess = () => resolve();
+    r.onerror = () => reject(r.error);
+  });
+}

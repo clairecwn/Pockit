@@ -1,0 +1,263 @@
+[
+ {
+  "id": "jp-taxfree-rules-2026",
+  "title": "Japan tax-free shopping: refund-based system from 1 Nov 2026",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.japan-guide.com/news/tax-free-shopping.html",
+  "note": "Checked 2026-12-08: page loads. From 1 Nov 2026 shoppers pay the tax-inclusive price at the shop and claim the refund when leaving Japan, after a customs departure procedure (customs terminal or Visit Japan Web, before check-in; green/red result). Minimum 5,000 yen before tax at the same store on the same day. Consumable/general-goods split, 500,000 yen consumable cap and special packaging are abolished; consumables must stay unconsumed until departure. All items on the receipt must be present at departure or the whole purchase is ineligible. This applies to the 13-23 Dec 2026 trip. Source is a third-party guide; confirm with an official Japanese government page.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-taxfree-donki-guide",
+  "title": "Don Quijote tax-free guide (refund-based from 1 Nov 2026)",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.donki.com/en/tax_free/",
+  "note": "Checked 2026-12-08: page loads. Retailer page states purchases on or after 1 Nov 2026 move to a refund-based system and lists eligible customers and documents (passport required; re-entry or landing permit stamps alone are not sufficient).",
+  "validUntil": null
+ },
+ {
+  "id": "jp-taxfree-donki-refund-steps",
+  "title": "Don Quijote: how to apply for a tax refund",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.donki.com/en/j-tax-refund/",
+  "note": "Checked 2026-12-08: page loads. Retailer page on refund application steps; contents not read in detail.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-donki-visitor-benefits",
+  "title": "Don Quijote inbound visitor benefits and coupon",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.donki.com/campaign/benefits/?lang=en",
+  "note": "Checked 2026-12-08: page loads. Page has a tax-refund banner reading 'TAX REFUND MAX 10% +' and a discount coupon button linking to the Donki coupon portal. Coupon terms, discount amounts and validity were not readable from the fetched HTML, so none are stated here.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-vjw",
+  "title": "Visit Japan Web (immigration, customs and tax-free pre-registration)",
+  "country": "JP",
+  "category": "all",
+  "url": "https://vjw-lp.digital.go.jp/en/",
+  "note": "Checked 2026-12-08: page loads. Government service. Per japan-guide.com, Visit Japan Web can be used in the departure lobby to complete the tax-free customs procedure from Nov 2026. Donki also says pre-registering speeds up tax-free processing for temporary visitors.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-haneda-duty-free-prebook",
+  "title": "Haneda Airport duty-free pre-order site (TIAT Duty Free)",
+  "country": "JP",
+  "category": "all",
+  "url": "https://duty-free-japan.jp/haneda/en/",
+  "note": "Checked 2026-12-08: page loads. Page titled as the official duty-free pre-reservation site for Haneda. Prices and discounts not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-haneda-duty-free-shops",
+  "title": "Haneda Airport duty-free shop list",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.tokyo-haneda.com/en/shop_and_dine/search_df.html",
+  "note": "Checked 2026-12-08: page loads. Official airport shop directory, duty-free filter. No discounts verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-narita-duty-free-shops",
+  "title": "Narita Airport duty-free shop list",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.narita-airport.jp/en/shop/shop-search/?shopGenres=dutyFreeShops",
+  "note": "Checked 2026-12-08: page loads. Official airport shop directory, duty-free filter. No discounts verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-narita-arrival-duty-free",
+  "title": "Narita Airport arrival duty-free shops",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.narita-airport.jp/en/shop/",
+  "note": "Checked 2026-12-08: page loads. Official airport shop page; page text mentions Arrival Duty Free Shops. No discounts verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-abcmart-online",
+  "title": "ABC-Mart Japan online store",
+  "country": "JP",
+  "category": "shoes",
+  "url": "https://www.abc-mart.net/shop/",
+  "note": "Checked 2026-12-08: page loads. Japanese-language site. Homepage showed a 'MEGA CLEARANCE SALE' banner on 2026-12-08; end date and discount not verified. Tourist tax-free eligibility at ABC-Mart stores not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-onitsuka-tiger-official",
+  "title": "Onitsuka Tiger official online store (Japan, global English)",
+  "country": "JP",
+  "category": "shoes",
+  "url": "https://www.onitsukatiger.com/jp/en-gl/",
+  "note": "Checked 2026-12-08: page loads. Official store. Use as a JP price reference; no tourist offer verified. Check in-store tax-free eligibility at the flagship.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-sundrug",
+  "title": "Sundrug (drugstore chain)",
+  "country": "JP",
+  "category": "skincare",
+  "url": "https://www.sundrug.co.jp/",
+  "note": "Checked 2026-12-08: page loads. Official Japanese site only; tourist coupons or tax-free policy not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-sugi",
+  "title": "Sugi Holdings (Sugi Pharmacy)",
+  "country": "JP",
+  "category": "skincare",
+  "url": "https://www.sugi-hd.co.jp/",
+  "note": "Checked 2026-12-08: page loads. Official Japanese corporate site only; tourist coupons not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-kaldi",
+  "title": "Kaldi Coffee Farm (imported and snack food chain)",
+  "country": "JP",
+  "category": "food",
+  "url": "https://www.kaldi.co.jp/",
+  "note": "Checked 2026-12-08: page loads. Official site; no offers verified. Under the Nov 2026 rules food is tax-free only at designated stores and when meeting the 5,000 yen minimum.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-klook-coupons",
+  "title": "Klook coupons (SG storefront)",
+  "country": "SG",
+  "category": "all",
+  "url": "https://www.klook.com/en-SG/coupons/",
+  "note": "Checked 2026-12-08: page loads. Klook coupons page responds; coupon values are loaded dynamically and were not readable. Useful for Japan activities and transport tickets booked from Singapore.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-matsukiyo",
+  "title": "Matsumoto Kiyoshi (Matsukiyo) English site",
+  "country": "JP",
+  "category": "skincare",
+  "url": "https://www.matsukiyococokara.com/en/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. Large drugstore chain; check the site for tourist coupons and tax-free terms.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-biccamera",
+  "title": "Bic Camera",
+  "country": "JP",
+  "category": "electronics",
+  "url": "https://www.biccamera.com/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. Electronics retailer; check for tourist coupons and tax-free terms.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-uniqlo-japan",
+  "title": "Uniqlo Japan (English site)",
+  "country": "JP",
+  "category": "clothing",
+  "url": "https://www.uniqlo.com/jp/en/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. Tax-free eligibility under the Nov 2026 rules is the general rule above; store-specific terms not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-gu-japan",
+  "title": "GU Japan (English site)",
+  "country": "JP",
+  "category": "clothing",
+  "url": "https://www.gu-global.com/jp/en/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. Same caveat as Uniqlo Japan.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-beams",
+  "title": "Beams (English site)",
+  "country": "JP",
+  "category": "clothing",
+  "url": "https://www.beams.co.jp/en/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. No tourist offers confirmed.",
+  "validUntil": null
+ },
+ {
+  "id": "jp-rakuten-ichiba",
+  "title": "Rakuten Ichiba (JP price reference)",
+  "country": "JP",
+  "category": "all",
+  "url": "https://www.rakuten.co.jp/",
+  "note": "Checked 2026-12-08: page loads. Japanese marketplace; useful as a JP price reference and shop-visit cross-check, not a tourist deal.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-sg-customs-travellers",
+  "title": "Singapore Customs: GST import relief and duty-free concessions for travellers",
+  "country": "SG",
+  "category": "all",
+  "url": "https://www.customs.gov.sg/",
+  "note": "Checked 2026-12-08: page loads. Homepage text says travellers can learn about customs declarations, GST import relief and duty-free concessions. Check the traveller section for current thresholds before buying high-value items in Japan; no figures stated here.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-shopee-1212",
+  "title": "Shopee Singapore 12.12 page",
+  "country": "SG",
+  "category": "all",
+  "url": "https://shopee.sg/m/12-12",
+  "note": "Checked 2026-12-08: page loads. URL responds but content is rendered client-side and was not readable. Shopee runs a year-end double-date sale; the actual vouchers and end date were not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-lazada-home",
+  "title": "Lazada Singapore (vouchers and flash sales)",
+  "country": "SG",
+  "category": "all",
+  "url": "https://www.lazada.sg/",
+  "note": "Checked 2026-12-08: page loads. Homepage text on 2026-12-08 listed 'Exclusive Vouchers' and 'Flash Sale'. Amounts and dates not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-zalora-sale",
+  "title": "Zalora Singapore sale section",
+  "country": "SG",
+  "category": "clothing",
+  "url": "https://www.zalora.sg/sale/nc-women",
+  "note": "Checked 2026-12-08: page loads. Zalora homepage links to a sale section. Do not treat the site's 'Great Singapore Sale' menu entry as a current December event. Discounts not verified.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-amazon",
+  "title": "Amazon Singapore",
+  "country": "SG",
+  "category": "electronics",
+  "url": "https://www.amazon.sg/",
+  "note": "Checked 2026-12-08: page loads. Homepage loads; use as an SG price reference. No deals verified.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-sephora",
+  "title": "Sephora Singapore",
+  "country": "SG",
+  "category": "makeup",
+  "url": "https://www.sephora.sg/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. Check the site for year-end promotions.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-watsons",
+  "title": "Watsons Singapore",
+  "country": "SG",
+  "category": "skincare",
+  "url": "https://www.watsons.com.sg/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. Check the site for promotions.",
+  "validUntil": null
+ },
+ {
+  "id": "sg-uniqlo",
+  "title": "Uniqlo Singapore",
+  "country": "SG",
+  "category": "clothing",
+  "url": "https://www.uniqlo.com/sg/en/",
+  "note": "UNVERIFIED: site blocked or did not respond to automated fetch from our environment (checked 2026-12-08); no offer confirmed. Use as an SG price reference for Japan-vs-home comparison.",
+  "validUntil": null
+ }
+]

@@ -1,0 +1,58 @@
+/* Pockit design tokens. Paper-and-ink palette with one lacquer-red accent. */
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-num: ui-rounded, "SF Pro Rounded", var(--font);
+
+  --paper: #f4efe6;
+  --surface: #fffdf8;
+  --surface-2: #ebe5d8;
+  --ink: #14171a;
+  --ink-2: #4a4f55; /* 7.6:1 on paper */
+  --line: #d6cfc0;
+  --accent: #b5321f; /* lacquer red, 5.6:1 on paper */
+  --on-accent: #fffdf8;
+  --focus: #1d4ed8;
+
+  --jp: #1f6b4a; /* buy in Japan */
+  --jp-bg: #dcefe4;
+  --home: #274b8f; /* buy at home */
+  --home-bg: #dde6f6;
+  --close: #7a5200; /* close call */
+  --close-bg: #f5e6bf;
+  --warn-bg: #f8dfd9;
+
+  --r-s: 10px;
+  --r-m: 16px;
+  --r-l: 24px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  --tap: 52px; /* minimum touch target, above the 44px guideline */
+  --tabbar-h: 64px;
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14171a;
+    --surface: #1d2125;
+    --surface-2: #262b30;
+    --ink: #f1ece2;
+    --ink-2: #b5b0a5;
+    --line: #353b41;
+    --accent: #ef7a62;
+    --on-accent: #14171a;
+    --focus: #8cb0ff;
+    --jp: #7fd1a6;
+    --jp-bg: #173a2a;
+    --home: #9cb8f2;
+    --home-bg: #1c2b4a;
+    --close: #f0c766;
+    --close-bg: #3d3010;
+    --warn-bg: #4a2219;
+  }
+}
