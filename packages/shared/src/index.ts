@@ -1,0 +1,68 @@
+import { z } from "zod";
+
+export const Category = z.enum(["shoes", "clothing", "bags", "makeup", "skincare", "food", "electronics", "other"]);
+export type Category = z.infer<typeof Category>;
+
+/** What the user is looking at. Produced by /api/identify or typed by hand. */
+export const ProductGuess = z.object({
+  brand: z.string().nullable(),
+  name: z.string(),
+  category: Category,
+  attributes: z.array(z.string()).default([]), // colour, size, model no., shade
+  barcode: z.string().nullable().default(null),
+  searchQuery: z.string(), // best English query for price search
+  searchQueryJa: z.string().nullable().default(null), // Japanese query for Rakuten
+  confidence: z.number().min(0).max(1),
+});
+export type ProductGuess = z.infer<typeof ProductGuess>;
+
+export const IdentifyRequest = z.object({
+  imageBase64: z.string().optional(), // JPEG, no data: prefix, max ~1MB
+  text: z.string().optional(),
+  barcode: z.string().optional(),
+}).refine((v) => v.imageBase64 || v.text || v.barcode, "one input required");
+export type IdentifyRequest = z.infer<typeof IdentifyRequest>;
+
+export const PriceHit = z.object({
+  title: z.string(),
+  price: z.number(), // in `currency`
+  currency: z.string(), // ISO 4217
+  shop: z.string(),
+  url: z.string().url(),
+  imageUrl: z.string().url().nullable(),
+  matchTier: z.enum(["exact", "same-brand", "similar"]),
+});
+export type PriceHit = z.infer<typeof PriceHit>;
+
+export const StoreLink = z.object({ store: z.string(), country: z.enum(["SG", "JP"]), url: z.string().url() });
+export type StoreLink = z.infer<typeof StoreLink>;
+
+export const FxRate = z.object({ from: z.string(), to: z.string(), rate: z.number(), asOf: z.string() });
+export type FxRate = z.infer<typeof FxRate>;
+
+export const Deal = z.object({
+  id: z.string(), title: z.string(), country: z.enum(["SG", "JP"]), category: Category.or(z.literal("all")),
+  url: z.string().url(), note: z.string().optional(), validUntil: z.string().nullable().default(null),
+});
+export type Deal = z.infer<typeof Deal>;
+
+export const TranslateRequest = z.object({ text: z.string().min(1).max(2000), from: z.string(), to: z.string() });
+export const TranslateResponse = z.object({ text: z.string() });
+
+/** Local-only record of every comparison; exportable later as training data. */
+export const ScanLog = z.object({
+  id: z.string(), at: z.string(), guess: ProductGuess, jpPriceJpy: z.number().nullable(), sgPriceSgd: z.number().nullable(),
+  verdict: z.enum(["buy-in-japan", "buy-at-home", "close", "unknown"]), userCorrectedGuess: ProductGuess.nullable(),
+});
+export type ScanLog = z.infer<typeof ScanLog>;
+
+/** Verdict maths lives here so web and api agree. Prices in SGD. */
+export function computeVerdict(opts: { jpPriceSgd: number; sgPriceSgd: number; taxFreeRate: number; closeBand?: number }) {
+  const jp = opts.jpPriceSgd / (1 + opts.taxFreeRate); // tag price is tax-inclusive; taxFreeRate is the consumption tax refunded (0 if not tax-free)
+  const saving = opts.sgPriceSgd - jp;
+  const band = opts.closeBand ?? 0.05;
+  const verdict = Math.abs(saving) <= opts.sgPriceSgd * band ? "close" : saving > 0 ? "buy-in-japan" : "buy-at-home";
+  return { effectiveJpSgd: jp, savingSgd: saving, verdict } as const;
+}
+
+export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;
