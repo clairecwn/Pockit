@@ -19,8 +19,8 @@ export function compare(i: ComparisonInput): Comparison {
   if (i.jpYen == null || i.homePrice == null || i.jpyToHome == null || i.homePrice <= 0) {
     return { verdict: "unknown", effectiveJpHome: null, savingHome: null };
   }
-  const r = computeVerdict({ jpPriceSgd: i.jpYen * i.jpyToHome, sgPriceSgd: i.homePrice, taxFreeRate: i.taxFreeRate });
-  return { verdict: r.verdict, effectiveJpHome: r.effectiveJpSgd, savingHome: r.savingSgd };
+  const r = computeVerdict({ jpPrice: i.jpYen * i.jpyToHome, homePrice: i.homePrice, taxFreeRate: i.taxFreeRate });
+  return { verdict: r.verdict, effectiveJpHome: r.effectiveJpPrice, savingHome: r.saving };
 }
 
 export const VERDICT_LABEL: Record<Verdict, string> = {

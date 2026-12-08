@@ -51,18 +51,18 @@ export const TranslateResponse = z.object({ text: z.string() });
 
 /** Local-only record of every comparison; exportable later as training data. */
 export const ScanLog = z.object({
-  id: z.string(), at: z.string(), guess: ProductGuess, jpPriceJpy: z.number().nullable(), sgPriceSgd: z.number().nullable(),
+  id: z.string(), at: z.string(), guess: ProductGuess, jpPriceJpy: z.number().nullable(), homePrice: z.number().nullable(),
   verdict: z.enum(["buy-in-japan", "buy-at-home", "close", "unknown"]), userCorrectedGuess: ProductGuess.nullable(),
 });
 export type ScanLog = z.infer<typeof ScanLog>;
 
-/** Verdict maths lives here so web and api agree. Prices in SGD. */
-export function computeVerdict(opts: { jpPriceSgd: number; sgPriceSgd: number; taxFreeRate: number; closeBand?: number }) {
-  const jp = opts.jpPriceSgd / (1 + opts.taxFreeRate); // tag price is tax-inclusive; taxFreeRate is the consumption tax refunded (0 if not tax-free)
-  const saving = opts.sgPriceSgd - jp;
+/** Verdict maths lives here so web and api agree. Both prices in the home currency. */
+export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFreeRate: number; closeBand?: number }) {
+  const effectiveJpPrice = opts.jpPrice / (1 + opts.taxFreeRate); // tag price is tax-inclusive; taxFreeRate is the consumption tax refunded (0 if not tax-free)
+  const saving = opts.homePrice - effectiveJpPrice;
   const band = opts.closeBand ?? 0.05;
-  const verdict = Math.abs(saving) <= opts.sgPriceSgd * band ? "close" : saving > 0 ? "buy-in-japan" : "buy-at-home";
-  return { effectiveJpSgd: jp, savingSgd: saving, verdict } as const;
+  const verdict = Math.abs(saving) <= opts.homePrice * band ? "close" : saving > 0 ? "buy-in-japan" : "buy-at-home";
+  return { effectiveJpPrice, saving, verdict } as const;
 }
 
 export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;

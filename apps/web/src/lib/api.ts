@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { Deal, ENDPOINTS, FxRate, PriceHit, ProductGuess, StoreLink, TranslateResponse } from "@pockit/shared";
-import type { IdentifyRequest } from "@pockit/shared";
+import { Deal, ENDPOINTS, FxRate, PriceHit, ProductGuess, StoreLink, TranslateResponse, type IdentifyRequest } from "@pockit/shared";
 
 export class ApiError extends Error {
-  constructor(readonly kind: "offline" | "timeout" | "http" | "bad-response" | "no-url", message: string, readonly status?: number) {
+  constructor(readonly kind: "offline" | "timeout" | "http" | "bad-response", message: string, readonly status?: number) {
     super(message);
   }
 }
@@ -65,7 +64,6 @@ export function describeError(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.kind === "offline") return "No connection.";
     if (e.kind === "timeout") return "Slow signal: the server did not answer in time.";
-    if (e.kind === "no-url") return "Set the API URL in Settings.";
     return e.message;
   }
   return e instanceof Error ? e.message : "Something went wrong.";

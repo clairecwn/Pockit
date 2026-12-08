@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { lookupBarcode } from "../src/adapters/openFacts";
+import { lookupBarcode } from "../src/adapters/open-facts";
 import { GeminiClient, GEMINI_MODEL } from "../src/adapters/gemini";
 import { matchTier, searchRakuten } from "../src/adapters/rakuten";
 import { fetchRate } from "../src/adapters/frankfurter";
-import { translateMyMemory } from "../src/adapters/myMemory";
+import { translateMyMemory } from "../src/adapters/my-memory";
 import { json, mockFetch } from "./helpers";
 
 const geminiReply = (obj: unknown) => json({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] });

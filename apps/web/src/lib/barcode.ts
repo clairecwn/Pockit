@@ -39,5 +39,5 @@ export function createBarcodeScanner() {
     return () => window.clearInterval(id);
   }
 
-  return { start, decodeFrame };
+  return { start };
 }

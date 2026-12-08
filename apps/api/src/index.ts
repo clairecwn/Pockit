@@ -1,17 +1,17 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { Category, Deal, IdentifyRequest, TranslateRequest, type ProductGuess } from "@pockit/shared";
+import { Category, Deal, ENDPOINTS, IdentifyRequest, TranslateRequest, type ProductGuess } from "@pockit/shared";
 import { GeminiClient } from "./adapters/gemini";
-import { lookupBarcode } from "./adapters/openFacts";
+import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
 import { fetchRate } from "./adapters/frankfurter";
-import { translateMyMemory } from "./adapters/myMemory";
+import { translateMyMemory } from "./adapters/my-memory";
 import { rawDeals } from "./data/deals-source";
 import { cached, defaultStore } from "./lib/cache";
 import type { Env } from "./lib/env";
 import { AppError, parseOrThrow } from "./lib/errors";
-import { buildSgLinks } from "./lib/sgLinks";
+import { buildSgLinks } from "./lib/sg-links";
 
 const MAX_IMAGE_B64 = 1_500_000; // ~1 MB of JPEG
 const FX_TTL = 3600;
@@ -44,7 +44,7 @@ async function readJson(req: Request): Promise<unknown> {
   }
 }
 
-app.post("/api/identify", async (c) => {
+app.post(ENDPOINTS.identify, async (c) => {
   const input = parseOrThrow(IdentifyRequest, await readJson(c.req.raw));
   if (input.imageBase64 && input.imageBase64.length > MAX_IMAGE_B64) {
     throw new AppError(413, "image_too_large", "Image must be under about 1 MB");
@@ -82,7 +82,7 @@ const JpQuery = z.object({
   brand: z.string().trim().min(1).max(100).optional(),
 });
 
-app.get("/api/jp-prices", async (c) => {
+app.get(ENDPOINTS.jpPrices, async (c) => {
   const { q, qJa, brand } = parseOrThrow(JpQuery, c.req.query());
   const { RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER } = c.env ?? {};
   if (!RAKUTEN_APP_ID || !RAKUTEN_ACCESS_KEY) {
@@ -100,7 +100,7 @@ app.get("/api/jp-prices", async (c) => {
 
 const SgQuery = z.object({ q: z.string().trim().min(1).max(200), category: Category.default("other") });
 
-app.get("/api/sg-links", (c) => {
+app.get(ENDPOINTS.sgLinks, (c) => {
   const { q, category } = parseOrThrow(SgQuery, c.req.query());
   return c.json(buildSgLinks(q, category));
 });
@@ -110,14 +110,14 @@ const FxQuery = z.object({
   to: z.string().toUpperCase().regex(/^[A-Z]{3}$/).default("SGD"),
 });
 
-app.get("/api/fx", async (c) => {
+app.get(ENDPOINTS.fx, async (c) => {
   const { from, to } = parseOrThrow(FxQuery, c.req.query());
   return c.json(await cached(defaultStore(), `fx:${from}:${to}`, FX_TTL, () => fetchRate(from, to)));
 });
 
 const LangCode = z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/, "invalid language code");
 
-app.post("/api/translate", async (c) => {
+app.post(ENDPOINTS.translate, async (c) => {
   const { text, from, to } = parseOrThrow(
     TranslateRequest.extend({ from: LangCode, to: LangCode }),
     await readJson(c.req.raw),
@@ -131,7 +131,7 @@ app.post("/api/translate", async (c) => {
   }
 });
 
-app.get("/api/deals", (c) => {
+app.get(ENDPOINTS.deals, (c) => {
   const list = Array.isArray(rawDeals) ? rawDeals : [];
   const deals = list.flatMap((d) => {
     const r = Deal.safeParse(d);

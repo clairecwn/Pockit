@@ -4,7 +4,7 @@ import { VerdictCard } from "../components/VerdictCard";
 import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
 import { compare, sameGuess, TIER_LABEL } from "../lib/compare";
-import { getSgPrice, putScan, saveSgPrice } from "../lib/db";
+import { getHomePrice, productKey, putScan, saveHomePrice } from "../lib/db";
 import { money, parseAmount, shortDate } from "../lib/format";
 import { useRate } from "../lib/use-rate";
 
@@ -46,16 +46,18 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
     return () => { live = false; };
   }, [api, searchGuess, online]);
 
-  // Prefill a previously saved home price for this product.
+  // Prefill a previously saved home price for the product as currently edited (same key "Remember this price" saves under).
+  const guessKey = productKey(guess);
   useEffect(() => {
     let live = true;
-    getSgPrice(searchGuess).then((p) => {
-      if (!live || !p || p.currency !== home) return;
+    getHomePrice(guess).then((p) => {
+      if (!live) return;
+      if (!p || p.currency !== home) return setSavedNote(null);
       setHomeText((cur) => cur || String(p.amount));
       setSavedNote(`Saved ${shortDate(p.at)}`);
     }).catch(() => undefined);
     return () => { live = false; };
-  }, [searchGuess, home]);
+  }, [guessKey, home]);
 
   const jpYen = parseAmount(yen);
   const homePrice = parseAmount(homeText);
@@ -70,7 +72,7 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
     if (jpYen == null && homePrice == null) return;
     const t = setTimeout(() => {
       putScan({
-        id: id.current, at: new Date().toISOString(), guess: initial, jpPriceJpy: jpYen, sgPriceSgd: homePrice,
+        id: id.current, at: new Date().toISOString(), guess: initial, jpPriceJpy: jpYen, homePrice,
         verdict: result.verdict, userCorrectedGuess: sameGuess(initial, guess) ? null : guess,
       }).catch(() => undefined);
     }, 700);
@@ -80,7 +82,7 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
   const edit = (patch: Partial<ProductGuess>) => setGuess((g) => ({ ...g, ...patch }));
   const rememberHome = async () => {
     if (homePrice == null) return;
-    await saveSgPrice(guess, homePrice, home);
+    await saveHomePrice(guess, homePrice, home);
     setSavedNote("Saved on this phone");
   };
   const pick = (h: PriceHit) => {

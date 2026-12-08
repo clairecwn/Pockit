@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { FxRate, ProductGuess, ScanLog } from "@pockit/shared";
 
-export interface SavedSgPrice {
+export interface SavedHomePrice {
   key: string;
   amount: number; // in home currency
   currency: string;
@@ -10,13 +10,13 @@ export interface SavedSgPrice {
 
 interface PockitDB extends DBSchema {
   scans: { key: string; value: ScanLog; indexes: { "by-at": string } };
-  sgPrices: { key: string; value: SavedSgPrice };
+  sgPrices: { key: string; value: SavedHomePrice }; // store name kept from v1; holds home prices in any currency
   fx: { key: string; value: FxRate };
 }
 
 let dbp: Promise<IDBPDatabase<PockitDB>> | null = null;
 
-export function getDb() {
+function getDb() {
   dbp ??= openDB<PockitDB>("pockit", 1, {
     upgrade(db) {
       db.createObjectStore("scans", { keyPath: "id" }).createIndex("by-at", "at");
@@ -46,11 +46,11 @@ export async function exportScansJson(): Promise<string> {
   return JSON.stringify({ app: "pockit", exportedAt: new Date().toISOString(), scans: await listScans() }, null, 2);
 }
 
-export async function saveSgPrice(guess: Pick<ProductGuess, "brand" | "name" | "barcode">, amount: number, currency: string): Promise<void> {
+export async function saveHomePrice(guess: Pick<ProductGuess, "brand" | "name" | "barcode">, amount: number, currency: string): Promise<void> {
   await (await getDb()).put("sgPrices", { key: productKey(guess), amount, currency, at: new Date().toISOString() });
 }
 
-export async function getSgPrice(guess: Pick<ProductGuess, "brand" | "name" | "barcode">): Promise<SavedSgPrice | undefined> {
+export async function getHomePrice(guess: Pick<ProductGuess, "brand" | "name" | "barcode">): Promise<SavedHomePrice | undefined> {
   return (await getDb()).get("sgPrices", productKey(guess));
 }
 

@@ -1,4 +1,4 @@
-import type { Category } from "@pockit/shared";
+import { Category } from "@pockit/shared";
 
 export interface SgStore {
   name: string;
@@ -9,7 +9,7 @@ export interface SgStore {
   brand?: RegExp;
 }
 
-const ALL: readonly Category[] = ["shoes", "clothing", "bags", "makeup", "skincare", "food", "electronics", "other"];
+const ALL = Category.options;
 
 // URL patterns checked against the live sites on 2026-12-08 (HTTP 200, or 403 from bot protection on
 // Watsons, Sephora, Carousell). Amazon.sg and Adidas.com.sg did not answer the check (503 / timeout);

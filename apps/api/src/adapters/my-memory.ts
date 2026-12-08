@@ -3,7 +3,7 @@ import { AppError } from "../lib/errors";
 import { defaultFetch, fetchJson, type Fetcher } from "../lib/http";
 
 /** MyMemory free anonymous tier: max 500 bytes per request and a daily word quota per IP. */
-export const MYMEMORY_MAX_BYTES = 500;
+const MYMEMORY_MAX_BYTES = 500;
 
 const Reply = z.object({
   responseData: z.object({ translatedText: z.string() }),

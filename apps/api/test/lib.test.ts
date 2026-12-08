@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { cached, type CacheStore } from "../src/lib/cache";
 import { fetchJson } from "../src/lib/http";
-import { buildSgLinks } from "../src/lib/sgLinks";
+import { buildSgLinks } from "../src/lib/sg-links";
 import { AppError } from "../src/lib/errors";
 import { json } from "./helpers";
 

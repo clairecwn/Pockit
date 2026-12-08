@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { CameraError, captureJpeg, openCamera, stopStream } from "../lib/camera";
-import { createBarcodeScanner } from "../lib/barcode";
 
 interface Props {
   mode: "photo" | "barcode";
@@ -32,7 +31,9 @@ export function CameraView({ mode, onPhoto, onBarcode, hint }: Props) {
         v.srcObject = s;
         await v.play().catch(() => undefined);
         setReady(true);
-        if (mode === "barcode") stopScan = createBarcodeScanner().start(v, (c) => onBarcodeRef.current?.(c));
+        if (mode !== "barcode") return;
+        const { createBarcodeScanner } = await import("../lib/barcode"); // zxing is large; load it only for barcode mode
+        if (!cancelled) stopScan = createBarcodeScanner().start(v, (c) => onBarcodeRef.current?.(c));
       })
       .catch((e) => !cancelled && setError(e instanceof CameraError ? e : new CameraError("failed", "The camera could not start.")));
     const onHide = () => document.hidden && stopStream(stream);

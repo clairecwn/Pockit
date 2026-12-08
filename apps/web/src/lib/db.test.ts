@@ -1,10 +1,10 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ScanLog } from "@pockit/shared";
-import { cacheFx, exportScansJson, getCachedFx, getSgPrice, listScans, productKey, putScan, resetDbForTests, saveSgPrice } from "./db";
+import { cacheFx, exportScansJson, getCachedFx, getHomePrice, listScans, productKey, putScan, resetDbForTests, saveHomePrice } from "./db";
 import { manualGuess } from "./compare";
 
-const log = (id: string, at: string): ScanLog => ({ id, at, guess: manualGuess("Soap"), jpPriceJpy: 500, sgPriceSgd: 6, verdict: "buy-in-japan", userCorrectedGuess: null });
+const log = (id: string, at: string): ScanLog => ({ id, at, guess: manualGuess("Soap"), jpPriceJpy: 500, homePrice: 6, verdict: "buy-in-japan", userCorrectedGuess: null });
 
 beforeEach(resetDbForTests);
 
@@ -23,11 +23,11 @@ describe("db", () => {
     expect(parsed.app).toBe("pockit");
     expect(parsed.scans).toHaveLength(1);
   });
-  it("saves SG prices per product, keyed by barcode first", async () => {
+  it("saves home prices per product, keyed by barcode first", async () => {
     const g = { ...manualGuess("Soap"), barcode: "4901" };
-    await saveSgPrice(g, 6.5, "SGD");
-    expect((await getSgPrice(g))?.amount).toBe(6.5);
-    expect(await getSgPrice(manualGuess("Soap"))).toBeUndefined();
+    await saveHomePrice(g, 6.5, "SGD");
+    expect((await getHomePrice(g))?.amount).toBe(6.5);
+    expect(await getHomePrice(manualGuess("Soap"))).toBeUndefined();
     expect(productKey({ brand: "Nike ", name: "Air  Max", barcode: null })).toBe(productKey({ brand: "nike", name: "air max", barcode: null }));
   });
   it("caches fx rates by pair", async () => {

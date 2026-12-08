@@ -11,7 +11,7 @@ npm test -w apps/web
 npm run typecheck -w apps/web
 ```
 
-The API URL can also be set at runtime in Settings. The app expects the endpoints in `packages/shared` (`ENDPOINTS`). Assumed request shapes: `POST /api/identify` and `POST /api/translate` with JSON bodies; `GET /api/jp-prices?q&qJa&brand`, `GET /api/sg-links?q&category`, `GET /api/fx?from&to`, `GET /api/deals` (filtered on the phone). These match apps/api as of writing.
+The API URL can also be set at runtime in Settings. Routes are shared with `apps/api` through `ENDPOINTS` in `packages/shared`.
 
 ## Build
 
