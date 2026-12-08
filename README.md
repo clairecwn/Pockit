@@ -13,9 +13,8 @@ Pockit/
     shared/     TypeScript types, schemas and endpoint contract used by web and api
   data/         deals.json and catalog/ (brands, SG price entries)
   ml/           Phase 2 plan for in-house models (not needed for the MVP)
-  docs/         DEPLOY.md, step-by-step deployment
+  docs/         DEPLOY.md (step-by-step deployment), ROADMAP.md
   .github/workflows/ci.yml   typecheck, test, build
-  docs/         deploy guide, roadmap
 ```
 
 ## Quick start
