@@ -168,7 +168,7 @@ app.get(ENDPOINTS.nearby, async (c) => {
   // Round to about 100 m: nearby phones share a cache entry and no exact position is kept.
   const lat = Math.round(q.lat * 1000) / 1000;
   const lng = Math.round(q.lng * 1000) / 1000;
-  const shops = await cached(defaultStore(), `v1:nearby:${lat},${lng}|${q.category}|${q.brand ?? ""}`, NEARBY_TTL, () =>
+  const shops = await cached(defaultStore(), `v2:nearby:${lat},${lng}|${q.category}|${q.brand ?? ""}`, NEARBY_TTL, () =>
     searchNearby(key, { lat, lng, category: q.category, brand: q.brand }),
   );
   return c.json(shops);

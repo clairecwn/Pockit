@@ -19,7 +19,17 @@ const Place = z.object({
   rating: z.number().optional(),
   type: z.string().optional(),
   cid: z.string().optional(),
+  openingHours: z.record(z.string()).optional(),
 });
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** Today's opening hours in Japan time, as Google lists them. */
+export function hoursToday(hours: Record<string, string> | undefined, now = new Date()): string | null {
+  if (!hours) return null;
+  const jstDay = new Date(now.getTime() + 9 * 3600_000).getUTCDay();
+  return hours[DAYS[jstDay]!]?.replace(/\u202f/g, " ") ?? null;
+}
 const Reply = z.object({ places: z.array(z.unknown()).default([]) });
 
 /** Great-circle distance in metres. */
@@ -63,6 +73,9 @@ export async function searchNearby(
       distanceM: d,
       mapsUrl: p.data.cid ? `https://maps.google.com/?cid=${p.data.cid}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.data.title)}`,
       rating: p.data.rating ?? null,
+      lat: p.data.latitude,
+      lng: p.data.longitude,
+      hoursToday: hoursToday(p.data.openingHours),
     });
   }
   return shops.sort((a, b) => a.distanceM - b.distanceM).slice(0, 6);

@@ -52,6 +52,21 @@ export async function listSightings(guess: Pick<ProductGuess, "brand" | "name" |
     .map((s) => ({ yen: s.jpPriceJpy!, store: s.store ?? null, area: s.place?.area ?? null, at: s.at }));
 }
 
+export async function getScan(id: string): Promise<ScanLog | undefined> {
+  return (await getDb()).get("scans", id);
+}
+
+/** Heart or un-heart a check; hearted checks make up the wishlist. */
+export async function setLiked(id: string, liked: boolean): Promise<void> {
+  const db = await getDb();
+  const s = await db.get("scans", id);
+  if (s) await db.put("scans", { ...s, liked });
+}
+
+export async function deleteScan(id: string): Promise<void> {
+  await (await getDb()).delete("scans", id);
+}
+
 export async function exportScansJson(): Promise<string> {
   return JSON.stringify({ app: "pockit", exportedAt: new Date().toISOString(), scans: await listScans() }, null, 2);
 }

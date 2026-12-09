@@ -38,3 +38,13 @@ export function captureJpeg(video: HTMLVideoElement, maxSide = 1024, quality = 0
   const blob = new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("capture failed"))), "image/jpeg", 0.85));
   return { base64, blob };
 }
+
+/** A photo picked from the library, scaled the same way as a camera frame. */
+export async function imageFileToJpeg(file: File, maxSide = 1024, quality = 0.7): Promise<{ base64: string; blob: Promise<Blob> }> {
+  const bmp = await createImageBitmap(file);
+  const c = drawScaled(bmp, bmp.width, bmp.height, maxSide);
+  bmp.close();
+  const base64 = c.toDataURL("image/jpeg", quality).split(",")[1] ?? "";
+  const blob = new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("capture failed"))), "image/jpeg", 0.85));
+  return { base64, blob };
+}

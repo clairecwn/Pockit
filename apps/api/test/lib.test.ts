@@ -104,5 +104,9 @@ describe("nearby helpers", () => {
     expect(nearbyQuery("makeup", "Canmake")).toBe("Canmake drugstore");
     expect(nearbyQuery("shoes", "Asics")).toBe("Asics");
     expect(nearbyQuery("food")).toBe("supermarket");
+    const { hoursToday } = await import("../src/adapters/serper-maps");
+    // 2026-12-13 20:00 UTC is Monday 05:00 in Japan
+    expect(hoursToday({ Sunday: "Closed", Monday: "10\u202fAM–10\u202fPM" }, new Date("2026-12-13T20:00:00Z"))).toBe("10 AM–10 PM");
+    expect(hoursToday(undefined)).toBeNull();
   });
 });

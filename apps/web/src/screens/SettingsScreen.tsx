@@ -1,19 +1,18 @@
 import { useEffect, useState } from "react";
-import type { ScanLog } from "@pockit/shared";
+import { Icon } from "../components/icons";
+import { Toggle } from "../components/ui";
 import { useApp } from "../lib/app-context";
 import { listScans } from "../lib/db";
 import { exportScans } from "../lib/export";
-import { VERDICT_LABEL } from "../lib/compare";
-import { shortDate } from "../lib/format";
-import { DEST_CURRENCY, HOME_CURRENCIES } from "../lib/settings";
+import { HOME_CURRENCIES } from "../lib/settings";
 
-export function SettingsScreen() {
+export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const { settings, update } = useApp();
   const [pct, setPct] = useState(String(Math.round(settings.taxFreeRate * 1000) / 10));
-  const [scans, setScans] = useState<ScanLog[]>([]);
+  const [count, setCount] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
-
-  useEffect(() => { listScans().then(setScans).catch(() => undefined); }, []);
+  const [advanced, setAdvanced] = useState(Boolean(settings.apiUrl));
+  useEffect(() => { listScans().then((s) => setCount(s.length)).catch(() => undefined); }, []);
 
   const onPct = (v: string) => {
     setPct(v);
@@ -21,57 +20,42 @@ export function SettingsScreen() {
     if (v !== "" && Number.isFinite(n) && n >= 0 && n < 100) update({ taxFreeRate: n / 100 });
   };
   const doExport = async () => {
-    try {
-      setMsg((await exportScans()) === "shared" ? "Shared." : "Downloaded.");
-    } catch {
-      setMsg("Export failed.");
-    }
+    try { setMsg((await exportScans()) === "shared" ? "Shared" : "Downloaded"); } catch { setMsg("Export failed"); }
   };
 
   return (
     <>
-      <h1>Settings</h1>
-      <section className="card stack">
-        <div className="field">
+      <div className="topbar">
+        <button className="icon-btn press" onClick={onClose} aria-label="Back">{Icon.back}</button>
+        <h1 className="title" style={{ flex: 1 }}>Settings</h1>
+      </div>
+      <div className="rows" style={{ marginTop: 14 }}>
+        <div className="r">
           <label htmlFor="home">Home currency</label>
-          <select id="home" className="input" value={settings.homeCurrency} onChange={(e) => update({ homeCurrency: e.target.value })}>
+          <select id="home" className="chip" value={settings.homeCurrency} onChange={(e) => update({ homeCurrency: e.target.value })}>
             {HOME_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </select>
         </div>
-        <div className="field">
-          <span className="label">Destination currency</span>
-          <p>{DEST_CURRENCY} (Japan)</p>
+        <div className="r">
+          <label htmlFor="tax">Tax back when tax-free<small>Japan's consumption tax is 10%. Rules change, so check at the till.</small></label>
+          <span className="chip" style={{ cursor: "text" }}><input id="tax" inputMode="decimal" value={pct} onChange={(e) => onPct(e.target.value)} style={{ width: 36, border: 0, background: "none", textAlign: "right" }} />%</span>
         </div>
-        <div className="field">
-          <label htmlFor="tax">Tax-free discount assumed (%)</label>
-          <input id="tax" className="input" inputMode="decimal" value={pct} onChange={(e) => onPct(e.target.value)} />
-          <p className="muted">Japan's consumption tax is 10% on most goods. Tourist tax-free rules, minimum spend and how refunds work have changed before and may change again. Pockit only estimates, so confirm in the shop.</p>
+        <div className="r">
+          <span>Use my location<small>Finds shops near you. Stays on this phone.</small></span>
+          <Toggle on={settings.useLocation} onChange={(v) => update({ useLocation: v })}><span className="sr">Use my location</span></Toggle>
         </div>
-        <label className="switch">
-          <input type="checkbox" checked={settings.useLocation} onChange={(e) => update({ useLocation: e.target.checked })} />
-          <span>Use my location</span>
-        </label>
-        <p className="muted">Finds shops near you and remembers which area you saw a price in. Saved on this phone only, rounded to about 100 m.</p>
-        <div className="field">
-          <label htmlFor="api">API URL</label>
-          <input id="api" className="input" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder={import.meta.env.VITE_API_URL || "https://..."} value={settings.apiUrl} onChange={(e) => update({ apiUrl: e.target.value.trim() })} />
-          <p className="muted">Leave empty to use the build default.</p>
+        <div className="r">
+          <span>Your checks<small>{count} saved on this phone</small></span>
+          <button className="chip press" disabled={!count} onClick={doExport}>{msg ?? "Export"}</button>
         </div>
-      </section>
-
-      <section className="card stack">
-        <h2>History on this phone ({scans.length})</h2>
-        <button className="btn primary" disabled={!scans.length} onClick={doExport}>Export JSON</button>
-        <p className="muted" role="status">{msg}</p>
-        <ul className="list">
-          {scans.slice(0, 15).map((s) => (
-            <li key={s.id} className="card" style={{ padding: 12 }}>
-              <strong>{(s.userCorrectedGuess ?? s.guess).name}</strong>
-              <p className="muted">{VERDICT_LABEL[s.verdict]} · {shortDate(s.at)}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>
+      <button className="more" onClick={() => setAdvanced((v) => !v)}>{advanced ? "Hide advanced" : "Advanced"}</button>
+      {advanced && (
+        <div className="field">
+          <label htmlFor="api">Server address</label>
+          <input id="api" className="input" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder={import.meta.env.VITE_API_URL || "https://…"} value={settings.apiUrl} onChange={(e) => update({ apiUrl: e.target.value.trim() })} />
+        </div>
+      )}
     </>
   );
 }

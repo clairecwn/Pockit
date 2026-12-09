@@ -1,62 +1,62 @@
 import { useEffect, useState } from "react";
-import { Category, type Deal } from "@pockit/shared";
+import type { Deal } from "@pockit/shared";
+import { Icon } from "../components/icons";
+import { ShopLogo } from "../components/ui";
 import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
 import { shortDate } from "../lib/format";
 
-type Country = "all" | "SG" | "JP";
+const GROUPS: [string, string, string[]][] = [
+  ["all", "All", []], ["beauty", "Beauty", ["makeup", "skincare"]], ["fashion", "Fashion", ["shoes", "clothing", "bags"]],
+  ["electronics", "Electronics", ["electronics"]], ["food", "Food", ["food"]],
+];
 
 export function DealsScreen() {
   const { api, online } = useApp();
-  const [country, setCountry] = useState<Country>("all");
-  const [category, setCategory] = useState("all");
+  const [country, setCountry] = useState<"JP" | "SG">("JP");
+  const [group, setGroup] = useState("all");
   const [deals, setDeals] = useState<Deal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    setDeals(null);
     setError(null);
-    api.deals()
-      .then((d) => live && setDeals(d))
-      .catch((e) => live && setError(describeError(e)));
+    api.deals().then((d) => live && setDeals(d)).catch((e) => live && setError(describeError(e)));
     return () => { live = false; };
   }, [api, online]);
 
-  // Filtering is client-side (the API returns the full list); "all"-category deals match every category.
-  const shown = (deals ?? []).filter((d) => (country === "all" || d.country === country) && (category === "all" || d.category === "all" || d.category === category));
+  const cats = GROUPS.find(([g]) => g === group)![2];
+  const shown = (deals ?? []).filter((d) => d.country === country && (!cats.length || d.category === "all" || cats.includes(d.category)));
 
   return (
     <>
-      <h1>Deals</h1>
-      <div className="seg" role="group" aria-label="Country">
-        {([["all", "All"], ["SG", "Singapore"], ["JP", "Japan"]] as const).map(([v, l]) => (
-          <button key={v} aria-pressed={country === v} onClick={() => setCountry(v)}>{l}</button>
-        ))}
+      <div className="topbar">
+        <h1 className="title">Deals</h1>
+        <div className="chips" style={{ margin: 0, padding: 0 }}>
+          <button className="chip press" aria-pressed={country === "JP"} onClick={() => setCountry("JP")}><span className="flag jp" />Japan</button>
+          <button className="chip press" aria-pressed={country === "SG"} onClick={() => setCountry("SG")}><span className="flag sg" />Home</button>
+        </div>
       </div>
-      <div className="field">
-        <label htmlFor="dcat">Category</label>
-        <select id="dcat" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="all">All categories</option>
-          {Category.options.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+      <div className="chips" style={{ marginTop: 12 }}>
+        {GROUPS.map(([g, label]) => <button key={g} className="chip press" aria-pressed={group === g} onClick={() => setGroup(g)}>{label}</button>)}
       </div>
-      {error && <p className="banner warn" role="alert">Deals unavailable: {error}</p>}
-      {!deals && !error && <p className="muted" role="status">Loading deals...</p>}
-      {deals && !shown.length && <p className="muted">No deals match these filters.</p>}
-      <ul className="list">
+      {error && <p className="banner warn" role="alert" style={{ marginTop: 12 }}>Deals unavailable. {error}</p>}
+      {!deals && !error && <div className="ladder" style={{ marginTop: 12 }}>{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 72, borderRadius: 20 }} />)}</div>}
+      <div className="ladder" style={{ marginTop: 12 }}>
         {shown.map((d) => (
-          <li key={d.id}>
-            <a href={d.url} target="_blank" rel="noopener noreferrer">
-              <strong>{d.title}</strong>
-              <span className="muted">
-                {d.country === "SG" ? "Singapore" : "Japan"} · {d.category}{d.validUntil ? ` · until ${shortDate(d.validUntil)}` : ""}
-              </span>
-              {d.note && <span className="muted">{d.note}</span>}
-            </a>
-          </li>
+          <a key={d.id} className="rung press" href={d.url} target="_blank" rel="noopener noreferrer">
+            <ShopLogo shop={d.title} />
+            <span className="t" style={{ whiteSpace: "normal" }}>
+              <b style={{ whiteSpace: "normal" }}>{d.title}</b>
+              <small style={{ whiteSpace: "normal" }}>{[d.note, d.validUntil ? `Until ${shortDate(d.validUntil)}` : null].filter(Boolean).join(" · ")}</small>
+            </span>
+            <span style={{ width: 20, height: 20, color: "var(--ink-2)", flex: "none" }}>{Icon.external}</span>
+          </a>
         ))}
-      </ul>
+      </div>
+      {deals && !shown.length && (
+        <div className="empty"><img src="/mascot/think.webp" alt="" /><p>No deals here right now.</p>{group !== "all" && <button className="btn" onClick={() => setGroup("all")}>Show all</button>}</div>
+      )}
     </>
   );
 }

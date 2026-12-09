@@ -4,7 +4,7 @@ import type { ScanLog } from "@pockit/shared";
 import { cacheFx, exportScansJson, getCachedFx, getHomePrice, listScans, listSightings, productKey, putScan, resetDbForTests, saveHomePrice } from "./db";
 import { manualGuess } from "./compare";
 
-const log = (id: string, at: string): ScanLog => ({ id, at, guess: manualGuess("Soap"), jpPriceJpy: 500, homePrice: 6, verdict: "buy-in-japan", userCorrectedGuess: null, store: null, place: null });
+const log = (id: string, at: string): ScanLog => ({ id, at, guess: manualGuess("Soap"), jpPriceJpy: 500, homePrice: 6, verdict: "buy-in-japan", userCorrectedGuess: null, store: null, place: null, imageUrl: null, homeShop: null, liked: false });
 
 beforeEach(resetDbForTests);
 

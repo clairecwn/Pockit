@@ -1,0 +1,344 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Category, type Place, type PriceHit, type ProductGuess, type ScanLog, type SimilarItem } from "@pockit/shared";
+import { Icon } from "../components/icons";
+import { NearbyView } from "../components/NearbyView";
+import { Keypad, ProductPic, Sheet, ShopLogo, Toggle } from "../components/ui";
+import { useApp } from "../lib/app-context";
+import { describeError } from "../lib/api";
+import { compare, sameGuess } from "../lib/compare";
+import { getHomePrice, listSightings, putScan, saveHomePrice, setLiked, type Sighting } from "../lib/db";
+import { money, parseAmount, shortDate } from "../lib/format";
+import { shortShop } from "../lib/shops";
+import { useRate } from "../lib/use-rate";
+
+type Remote<T> = { state: "loading" } | { state: "ok"; data: T } | { state: "error"; message: string };
+type Panel = "sg" | "jp" | "similar";
+type SheetKind = null | "yen" | "home" | "edit";
+
+interface Props {
+  initial: ProductGuess;
+  notice: string | null;
+  photoUrl: string | null; // the user's own snapshot, used only until a listing photo arrives
+  existing?: ScanLog; // reopened from history or the wishlist
+  onClose: () => void;
+}
+
+const CATEGORY_LABEL: Record<string, string> = { makeup: "Makeup", skincare: "Skincare", shoes: "Shoes", clothing: "Clothes", bags: "Bags", food: "Food", electronics: "Electronics", other: "Other" };
+
+/** Best home listing to compare against: the same chain first, then a shop you can walk into, then the cheapest. */
+function autoPick(hits: PriceHit[]): PriceHit | null {
+  const exact = hits.filter((h) => h.matchTier === "exact");
+  const pool = exact.length ? exact : hits;
+  const byPrice = [...pool].sort((a, b) => a.price - b.price);
+  return pool.find((h) => h.sameStore) ?? byPrice.find((h) => h.storeType === "store") ?? byPrice[0] ?? null;
+}
+
+const kind = (h: PriceHit) => (h.sameStore ? "Same shop" : h.storeType === "store" ? "Has shops" : "Online");
+
+export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: Props) {
+  const { api, settings, online } = useApp();
+  const home = settings.homeCurrency;
+  const [guess, setGuess] = useState(existing?.userCorrectedGuess ?? existing?.guess ?? initial);
+  const [searchGuess, setSearchGuess] = useState(guess);
+  const [yen, setYen] = useState(existing?.jpPriceJpy != null ? String(existing.jpPriceJpy) : "");
+  const [homeText, setHomeText] = useState(existing?.homePrice != null ? String(existing.homePrice) : "");
+  const [homeFrom, setHomeFrom] = useState<{ shop: string; auto: boolean } | null>(existing?.homeShop ? { shop: existing.homeShop, auto: false } : null);
+  const [taxFree, setTaxFree] = useState(true);
+  const [store, setStore] = useState(existing?.store ?? "");
+  const [hits, setHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
+  const [homeHits, setHomeHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
+  const [similar, setSimilar] = useState<Remote<SimilarItem[]> | null>(null);
+  const [panel, setPanel] = useState<Panel>("sg");
+  const [showAll, setShowAll] = useState(false);
+  const [sheet, setSheet] = useState<SheetKind>(existing || initial.confidence === 0 ? null : "yen");
+  const [nearby, setNearby] = useState(false);
+  const [liked, setLikedState] = useState(existing?.liked ?? false);
+  const [place, setPlace] = useState<Place | null>(existing?.place ?? null);
+  const [sightings, setSightings] = useState<Sighting[]>([]);
+  const id = useRef(existing?.id ?? crypto.randomUUID());
+  const { result: rate } = useRate();
+
+  useEffect(() => {
+    let live = true;
+    setHits({ state: "loading" });
+    setHomeHits({ state: "loading" });
+    setSimilar(null);
+    const q = searchGuess.searchQuery || searchGuess.name;
+    api.jpPrices({ query: q, queryJa: searchGuess.searchQueryJa, brand: searchGuess.brand })
+      .then((d) => live && setHits({ state: "ok", data: d.filter((h) => h.currency === "JPY") }))
+      .catch((e) => live && setHits({ state: "error", message: describeError(e) }));
+    api.sgPrices({ query: q, brand: searchGuess.brand, category: searchGuess.category, store: store.trim() || undefined })
+      .then((d) => live && setHomeHits({ state: "ok", data: d.filter((h) => h.currency === home) }))
+      .catch((e) => live && setHomeHits({ state: "error", message: describeError(e) }));
+    return () => { live = false; };
+  }, [api, searchGuess, online, home]);
+
+  const findSimilar = () => {
+    setSimilar({ state: "loading" });
+    api.similar({ guess: searchGuess, store: store.trim() || undefined })
+      .then((d) => setSimilar({ state: "ok", data: d.filter((x) => x.hit.currency === home) }))
+      .catch((e) => setSimilar({ state: "error", message: describeError(e) }));
+  };
+  const noLocalMatch = homeHits.state === "ok" && !homeHits.data.length;
+  useEffect(() => {
+    if (noLocalMatch && similar === null) { findSimilar(); setPanel("similar"); }
+  }, [noLocalMatch]);
+  useEffect(() => { if (panel === "similar" && similar === null) findSimilar(); }, [panel]);
+
+  // Home price: a price the user saved before, else the best local listing. Typed prices always win.
+  useEffect(() => {
+    if (homeText) return;
+    let live = true;
+    getHomePrice(guess).then((p) => {
+      if (live && p && p.currency === home && !homeText) { setHomeText(String(p.amount)); setHomeFrom({ shop: `Saved ${shortDate(p.at)}`, auto: true }); }
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    if (homeHits.state !== "ok" || (homeText && !homeFrom?.auto)) return;
+    const best = autoPick(homeHits.data);
+    if (best) { setHomeText(String(best.price)); setHomeFrom({ shop: best.shop, auto: true }); }
+  }, [homeHits]);
+
+  useEffect(() => { listSightings(guess, id.current).then(setSightings).catch(() => undefined); }, [guess.name, guess.brand]);
+
+  const jpYen = parseAmount(yen);
+  const homePrice = parseAmount(homeText);
+  const fx = rate?.rate.rate ?? null;
+  const result = useMemo(() => compare({ jpYen, homePrice, jpyToHome: fx, taxFreeRate: taxFree ? settings.taxFreeRate : 0 }), [jpYen, homePrice, fx, taxFree, settings.taxFreeRate]);
+  const hereHome = result.effectiveJpHome ?? (jpYen != null && fx ? jpYen * fx : null);
+
+  const listingImage = useMemo(() => {
+    const all = [...(hits.state === "ok" ? hits.data : []), ...(homeHits.state === "ok" ? homeHits.data : [])];
+    return all.find((h) => h.matchTier === "exact" && h.imageUrl)?.imageUrl ?? all.find((h) => h.imageUrl)?.imageUrl ?? null;
+  }, [hits, homeHits]);
+  const imageUrl = existing?.imageUrl ?? listingImage;
+
+  // Every check is history: saved (upsert) shortly after anything changes.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      putScan({
+        id: id.current, at: existing?.at ?? new Date().toISOString(), guess: existing?.guess ?? initial, jpPriceJpy: jpYen, homePrice,
+        verdict: result.verdict, userCorrectedGuess: sameGuess(existing?.guess ?? initial, guess) ? null : guess,
+        store: store.trim() || null, place, imageUrl, homeShop: homeFrom?.shop ?? null, liked,
+      }).catch(() => undefined);
+    }, 600);
+    return () => clearTimeout(t);
+  }, [jpYen, homePrice, result.verdict, guess, store, place, imageUrl, homeFrom, liked]);
+
+  const toggleLike = () => {
+    navigator.vibrate?.(8);
+    setLikedState((v) => !v);
+    setLiked(id.current, !liked).catch(() => undefined);
+  };
+  const useHome = (price: number, shop: string) => { setHomeText(String(price)); setHomeFrom({ shop, auto: false }); };
+
+  const saving = result.savingHome;
+  const verdictText = (() => {
+    if (jpYen == null) return { w: "Enter the tag price", s: null };
+    if (homePrice == null) return { w: homeHits.state === "loading" ? "Checking Singapore" : "No Singapore price yet", s: homeHits.state === "loading" ? null : "Tap Singapore to add one" };
+    if (!fx) return { w: "No exchange rate yet", s: "Connect once to fetch it" };
+    if (result.verdict === "buy-in-japan") return { w: "Buy here", s: `You save ${money(saving!, home)} · ${Math.round((saving! / homePrice) * 100)}%` };
+    if (result.verdict === "buy-at-home") return { w: "Buy at home", s: `${money(-saving!, home)} less ${homeFrom ? `at ${shortShop(homeFrom.shop)}` : "at home"}` };
+    return { w: "About the same", s: `Within ${money(Math.abs(saving ?? 0), home)}` };
+  })();
+  const mascot = result.verdict === "buy-in-japan" ? "cheer" : result.verdict === "unknown" ? null : "wave";
+  const lowConfidence = guess.confidence > 0 && guess.confidence < 0.6;
+  const sgCount = homeHits.state === "ok" ? homeHits.data.length : 0;
+
+  return (
+    <div className="screen" style={{ zIndex: 35, background: "var(--cream)", paddingBottom: "calc(var(--safe-b) + 32px)" }}>
+      <div className="topbar">
+        <button className="icon-btn press" onClick={onClose} aria-label="Back">{Icon.back}</button>
+        <button className="icon-btn press" onClick={toggleLike} aria-pressed={liked} aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}>{liked ? Icon.heartFill : Icon.heart}</button>
+      </div>
+      {notice && <p className="banner warn" role="status" style={{ marginTop: 8 }}>{notice}</p>}
+
+      <div className="prod">
+        <div className="pic">
+          {imageUrl ? <ProductPic src={imageUrl} alt={guess.name} /> : photoUrl ? <img className="cover" src={photoUrl} alt="" /> : <ProductPic src={null} />}
+        </div>
+        <h2>{[guess.brand, guess.name].filter(Boolean).join(" ")}</h2>
+        <button className={`edit${lowConfidence || initial.confidence === 0 ? " warn" : ""}`} onClick={() => setSheet("edit")}>
+          {lowConfidence ? "Check the name" : initial.confidence === 0 && !existing ? "Name it" : [store || null, CATEGORY_LABEL[guess.category]].filter(Boolean).join(" · ")}
+          <span style={{ width: 16, height: 16, display: "inline-grid" }}>{Icon.pencil}</span>
+        </button>
+      </div>
+
+      <div className="vs">
+        <button className={`pc press${jpYen == null ? " ask" : ""}`} onClick={() => setSheet("yen")}>
+          <span className="c"><span className="flag jp" />Japan</span>
+          <span className={`p${hereHome == null ? " empty" : ""}`}>{hereHome != null ? money(hereHome, home) : jpYen == null ? "Tap" : "¥"}</span>
+          <div className="sub num">{jpYen != null ? `${money(jpYen, "JPY")} tag` : "Enter tag price"}</div>
+          {taxFree && jpYen != null && <span className="pill peach">Tax-free</span>}
+        </button>
+        <button className="pc press" onClick={() => setSheet("home")}>
+          <span className="c"><span className="flag sg" />Singapore</span>
+          <span className={`p${homePrice == null ? " empty" : ""}`}>{homePrice != null ? money(homePrice, home) : homeHits.state === "loading" ? "…" : "Add"}</span>
+          <div className="sub">{homeFrom ? shortShop(homeFrom.shop) : homeHits.state === "loading" ? "Searching shops" : "No listing found"}</div>
+          {sgCount > 0 && <span className="pill soft">{sgCount} {sgCount === 1 ? "shop" : "shops"}</span>}
+        </button>
+        <span className="vsdot">VS</span>
+      </div>
+
+      <div className={`verdict ${result.verdict}`} aria-live="polite" onClick={() => jpYen == null && setSheet("yen")}>
+        <div className="w">{verdictText.w}</div>
+        {verdictText.s && <div className="s num">{verdictText.s}</div>}
+        {mascot && <img src={`/mascot/${mascot}.webp`} alt="" />}
+      </div>
+      {fx && jpYen != null && (
+        <p className="basis num"><span style={{ width: 14, height: 14, display: "inline-grid" }}>{Icon.clock}</span>
+          ¥100 = {money(100 * fx, home)} · {shortDate(rate!.rate.asOf)}{rate!.stale ? " · saved rate" : ""}{taxFree ? ` · ${Math.round(settings.taxFreeRate * 100)}% tax back` : ""}
+        </p>
+      )}
+
+      <div className="chips" style={{ marginTop: 22 }} role="tablist">
+        <button className="chip press" role="tab" aria-pressed={panel === "sg"} onClick={() => { setPanel("sg"); setShowAll(false); }}><span className="flag sg" />Singapore{sgCount > 0 && <span className="n">{sgCount}</span>}</button>
+        <button className="chip press" role="tab" aria-pressed={panel === "jp"} onClick={() => { setPanel("jp"); setShowAll(false); }}><span className="flag jp" />Japan</button>
+        <button className="chip press" role="tab" aria-pressed={panel === "similar"} onClick={() => { setPanel("similar"); setShowAll(false); }}>Similar</button>
+        <button className="chip press" onClick={() => setNearby(true)}><span style={{ width: 18, height: 18, display: "inline-grid" }}>{Icon.pin}</span>Nearby</button>
+      </div>
+
+      <div style={{ marginTop: 6 }}>
+        {panel === "sg" && (
+          <Ladder remote={homeHits} showAll={showAll} onMore={() => setShowAll(true)} empty="No Singapore shops list this. Try Similar."
+            here={hereHome != null ? { price: hereHome, currency: home, label: store ? `Here · ${store}` : "Here in Japan" } : null}
+            row={(h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: h.currency, sub: [kind(h), h.matchTier === "same-brand" ? "Same brand" : null].filter(Boolean).join(" · "), used: homeFrom?.shop === h.shop && homePrice === h.price, onClick: () => useHome(h.price, h.shop) })}
+          />
+        )}
+        {panel === "jp" && (
+          <Ladder remote={hits} showAll={showAll} onMore={() => setShowAll(true)} empty="No other Japan prices found."
+            here={jpYen != null ? { price: jpYen, currency: "JPY", label: store ? `Here · ${store}` : "Here" } : null}
+            row={(h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: "JPY", sub: h.matchTier === "exact" ? "Online in Japan" : "Same brand · online", href: h.url })}
+          />
+        )}
+        {panel === "similar" && (
+          similar === null || similar.state === "loading" ? <Skeletons /> :
+          similar.state === "error" ? <p className="muted" style={{ padding: 12 }}>Couldn't load similar products. {similar.message}</p> :
+          !similar.data.length ? <div className="empty"><img src="/mascot/think.webp" alt="" /><p>No close alternative sold in Singapore.</p></div> : (
+            <div className="ladder">
+              {similar.data.map((s) => {
+                const d = hereHome != null ? s.hit.price - hereHome : null;
+                return (
+                  <button key={s.name + s.hit.shop} className={`rung press${homeFrom?.shop === s.hit.shop && homePrice === s.hit.price ? " used" : ""}`} onClick={() => useHome(s.hit.price, s.hit.shop)}>
+                    <span className="pic"><ProductPic src={s.hit.imageUrl} /></span>
+                    <span className="t">
+                      <b>{s.brand} {s.name}</b>
+                      <small>{s.score}% similar · {shortShop(s.hit.shop)}</small>
+                      {s.matches.length > 0 && <span className="why">{s.matches.slice(0, 3).map((m) => <span key={m}>{m}</span>)}</span>}
+                    </span>
+                    <span className="pr"><b>{money(s.hit.price, s.hit.currency)}</b>{d != null && <small className={d > 0 ? "up" : "down"}>{d > 0 ? "+" : "−"}{money(Math.abs(d), home)}</small>}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )
+        )}
+      </div>
+
+      {sheet === "yen" && (
+        <Sheet label="Tag price" onClose={() => setSheet(null)}>
+          <div className="amount">
+            <div className="lbl">Price on the tag</div>
+            <div className={`big${yen ? "" : " empty"}`}>{yen ? money(Number(yen), "JPY") : "¥0"}</div>
+            <div className="conv">
+              <Toggle on={taxFree} onChange={setTaxFree}>Tax-free</Toggle>
+              {jpYen != null && fx && <span className="toggle num" style={{ paddingRight: 14 }}>≈ {money(hereHome ?? 0, home)}</span>}
+            </div>
+          </div>
+          <Keypad value={yen} onChange={setYen} decimals={false} />
+          <button className="btn primary block" style={{ marginTop: 12 }} onClick={() => setSheet(null)} disabled={!yen}>See verdict</button>
+        </Sheet>
+      )}
+      {sheet === "home" && (
+        <Sheet label="Singapore price" onClose={() => setSheet(null)}>
+          <div className="amount">
+            <div className="lbl">{homeFrom ? `From ${shortShop(homeFrom.shop)}` : "Price in Singapore"}</div>
+            <div className={`big${homeText ? "" : " empty"}`}>{homeText ? `S$${homeText}` : "S$0"}</div>
+          </div>
+          <Keypad value={homeText} onChange={(v) => { setHomeText(v); setHomeFrom(null); }} decimals />
+          <button className="btn primary block" style={{ marginTop: 12 }} disabled={homePrice == null}
+            onClick={() => { if (homePrice != null && !homeFrom) saveHomePrice(guess, homePrice, home).catch(() => undefined); setSheet(null); }}>Done</button>
+        </Sheet>
+      )}
+      {sheet === "edit" && (
+        <EditSheet guess={guess} store={store} onClose={() => setSheet(null)}
+          onSave={(g, s) => { setGuess(g); setStore(s); setSearchGuess(g); setHomeFrom(null); setHomeText(""); setSheet(null); }} />
+      )}
+      {nearby && (
+        <NearbyView guess={searchGuess} hereYen={jpYen} sightings={sightings} onPlace={setPlace} onClose={() => setNearby(false)}
+          elsewhereYen={hits.state === "ok" ? hits.data.filter((h) => h.matchTier === "exact").map((h) => h.price) : []} />
+      )}
+    </div>
+  );
+}
+
+interface Row { key: string; shop: string; price: number; currency: string; sub: string; used?: boolean; href?: string; onClick?: () => void }
+
+/** Every shop ranked cheapest first, with the shop you're standing in placed among them. */
+function Ladder<T>({ remote, row, here, empty, showAll, onMore }: {
+  remote: Remote<T[]>; row: (h: T) => Row; here: { price: number; currency: string; label: string } | null; empty: string; showAll: boolean; onMore: () => void;
+}) {
+  if (remote.state === "loading") return <Skeletons />;
+  if (remote.state === "error") return <p className="muted" style={{ padding: 12 }}>Prices unavailable. {remote.message}</p>;
+  const rows = remote.data.map(row).sort((a, b) => a.price - b.price);
+  if (!rows.length) return <div className="empty"><img src="/mascot/think.webp" alt="" /><p>{empty}</p></div>;
+  type Item = Row & { here?: boolean };
+  const items: Item[] = [...rows];
+  if (here) items.push({ key: "here", shop: here.label, price: here.price, currency: here.currency, sub: "Where you are", here: true });
+  items.sort((a, b) => a.price - b.price);
+  const shown = showAll ? items : items.slice(0, Math.max(5, items.findIndex((i) => i.here) + 1));
+  return (
+    <div className="ladder">
+      {shown.map((r, i) => {
+        const d = here && !r.here ? r.price - here.price : null;
+        const body = (
+          <>
+            {i === 0 && <span className="rank" aria-label="Cheapest">1</span>}
+            {r.here ? <span className="logo-dot" style={{ display: "grid" }}>{Icon.pin}</span> : <ShopLogo shop={r.shop} />}
+            <span className="t"><b>{r.here ? r.shop : shortShop(r.shop)}</b><small>{r.sub}</small></span>
+            <span className="pr">
+              <b>{money(r.price, r.currency)}</b>
+              {d != null && Math.abs(d) >= (r.currency === "JPY" ? 1 : 0.01) && <small className={d > 0 ? "up" : "down"}>{d > 0 ? "+" : "−"}{money(Math.abs(d), r.currency)}</small>}
+            </span>
+          </>
+        );
+        const cls = `rung press${r.here ? " here" : ""}${r.used ? " used" : ""}`;
+        return r.href
+          ? <a key={r.key} className={cls} href={r.href} target="_blank" rel="noopener noreferrer">{body}</a>
+          : <button key={r.key} className={cls} onClick={r.onClick} disabled={r.here}>{body}</button>;
+      })}
+      {!showAll && items.length > shown.length && <button className="more" onClick={onMore}>Show {items.length - shown.length} more</button>}
+    </div>
+  );
+}
+
+function Skeletons() {
+  return <div className="ladder">{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 64, borderRadius: 20 }} />)}</div>;
+}
+
+function EditSheet({ guess, store, onSave, onClose }: { guess: ProductGuess; store: string; onSave: (g: ProductGuess, store: string) => void; onClose: () => void }) {
+  const [brand, setBrand] = useState(guess.brand ?? "");
+  const [name, setName] = useState(guess.name);
+  const [category, setCategory] = useState(guess.category);
+  const [shop, setShop] = useState(store);
+  const p = guess.profile;
+  const facts = [p.form, p.finish, p.purpose, ...p.materials, ...p.keyIngredients.slice(0, 4), ...p.claims].filter(Boolean) as string[];
+  return (
+    <Sheet label="Edit product" onClose={onClose}>
+      <h3>What is it?</h3>
+      <div className="field"><label htmlFor="eb">Brand</label><input id="eb" className="input" value={brand} onChange={(e) => setBrand(e.target.value)} autoComplete="off" /></div>
+      <div className="field"><label htmlFor="en">Product</label><input id="en" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></div>
+      <div className="field"><span className="label">Category</span>
+        <div className="chips">{Category.options.map((c) => <button key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>{CATEGORY_LABEL[c]}</button>)}</div>
+      </div>
+      <div className="field"><label htmlFor="es">Shop you're in</label>
+        <input id="es" className="input" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Sephora, Uniqlo, Matsukiyo…" autoComplete="off" />
+      </div>
+      {facts.length > 0 && <div className="why" style={{ margin: "0 4px 16px" }}>{facts.map((f) => <span key={f}>{f}</span>)}</div>}
+      <button className="btn primary block" disabled={!name.trim()} onClick={() => onSave({ ...guess, brand: brand.trim() || null, name: name.trim(), category, searchQuery: [brand.trim(), name.trim()].filter(Boolean).join(" "), searchQueryJa: name.trim() === guess.name ? guess.searchQueryJa : null }, shop.trim())}>
+        Search again
+      </button>
+    </Sheet>
+  );
+}

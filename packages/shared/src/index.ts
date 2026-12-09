@@ -90,6 +90,7 @@ export const NearbyQuery = z.object({
 export const NearbyShop = z.object({
   name: z.string(), type: z.string().nullable(), address: z.string().nullable(),
   distanceM: z.number(), mapsUrl: z.string().url(), rating: z.number().nullable(),
+  lat: z.number(), lng: z.number(), hoursToday: z.string().nullable().default(null), // e.g. "10 AM–10 PM" or "Open 24 hours"
 });
 export type NearbyShop = z.infer<typeof NearbyShop>;
 
@@ -97,6 +98,9 @@ export type NearbyShop = z.infer<typeof NearbyShop>;
 export const ScanLog = z.object({
   id: z.string(), at: z.string(), guess: ProductGuess, jpPriceJpy: z.number().nullable(), homePrice: z.number().nullable(),
   store: z.string().nullable().default(null), place: Place.nullable().default(null),
+  imageUrl: z.string().url().nullable().default(null), // product photo from a listing, nicer than the user's snapshot
+  homeShop: z.string().nullable().default(null), // where the home price came from
+  liked: z.boolean().default(false), // hearted: shows in the wishlist
   verdict: z.enum(["buy-in-japan", "buy-at-home", "close", "unknown"]), userCorrectedGuess: ProductGuess.nullable(),
 });
 export type ScanLog = z.infer<typeof ScanLog>;
