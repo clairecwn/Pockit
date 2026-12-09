@@ -11,12 +11,13 @@ You need Node 22 (`node -v`) and a terminal in the repo root, with `npm ci` alre
 2. Create an API key and copy it.
 3. Privacy: on the free tier Google may use your inputs and outputs to improve its products. Photos you scan are sent there. Do not photograph people, documents or anything private.
 
-**Yahoo! Shopping Japan (Japan prices, alternative to Rakuten)** (unverified)
-1. Get a free Yahoo! JAPAN ID (https://developer.yahoo.co.jp/start/), then register an app at https://e.developer.yahoo.co.jp/register. The issued Application ID is `YAHOO_APP_ID`.
-2. Not confirmed: whether the Yahoo! JAPAN ID signup works from Singapore (it may ask for a phone number). Apps that use the API must show a Yahoo credit (https://developer.yahoo.co.jp/attribution/).
-3. Set it with `npx wrangler secret put YAHOO_APP_ID` from `apps/api`. The API uses Yahoo, Rakuten or both, depending on which keys are set.
+**Serper (Japan and Singapore prices, via Google Shopping)**
+1. Sign up at https://serper.dev (free, about 2,500 starter queries, no card; paid packs start at about US$50 per 50,000 queries, check the site).
+2. Copy the API key from the dashboard.
+3. From `apps/api` run `npx wrangler secret put SERPER_API_KEY` and paste it.
+4. Not confirmed until a first live call: the exact shopping endpoint response. If prices look wrong, tell the developer.
 
-**Rakuten (Japan prices)** (unverified)
+**Rakuten (optional extra Japan source)** (unverified; skip if you cannot register)
 1. Go to https://webservice.rakuten.co.jp/ and register or log in with a Rakuten account.
 2. Register a new app. The current API (`openapi.rakuten.co.jp`) needs two values: **applicationId** (`RAKUTEN_APP_ID`) and **accessKey** (`RAKUTEN_ACCESS_KEY`).
 3. If the app form asks for an allowed website, enter your Pages URL from step 3 (you can edit it later) and set the secret `RAKUTEN_REFERER` to that same URL.

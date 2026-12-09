@@ -65,4 +65,4 @@ export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFr
   return { effectiveJpPrice, saving, verdict } as const;
 }
 
-export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;
+export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;

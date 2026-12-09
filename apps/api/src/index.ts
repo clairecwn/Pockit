@@ -5,7 +5,7 @@ import { Category, Deal, ENDPOINTS, IdentifyRequest, TranslateRequest, type Pric
 import { GeminiClient } from "./adapters/gemini";
 import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
-import { searchYahoo } from "./adapters/yahoo";
+import { searchShopping, type ShopCountry } from "./adapters/serper";
 import { sortHits } from "./lib/match";
 import { fetchRate } from "./adapters/frankfurter";
 import { translateMyMemory } from "./adapters/my-memory";
@@ -84,27 +84,35 @@ const JpQuery = z.object({
   brand: z.string().trim().min(1).max(100).optional(),
 });
 
-app.get(ENDPOINTS.jpPrices, async (c) => {
-  const { q, qJa, brand } = parseOrThrow(JpQuery, c.req.query());
-  const { YAHOO_APP_ID, RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER } = c.env ?? {};
-  const keyword = qJa ?? q;
-  const opts = { keyword, matchQueries: qJa ? [q, qJa] : [q], brand: brand ?? null };
+async function shoppingHits(c: { env?: Env }, country: ShopCountry, q: string, qJa: string | undefined, brand: string | undefined) {
+  const { SERPER_API_KEY, RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER } = c.env ?? {};
+  const keyword = country === "jp" ? (qJa ?? q) : q;
+  const opts = { keyword, matchQueries: country === "jp" && qJa ? [q, qJa] : [q], brand: brand ?? null };
   const sources: (() => Promise<PriceHit[]>)[] = [];
-  if (YAHOO_APP_ID) sources.push(() => searchYahoo(YAHOO_APP_ID, opts));
-  if (RAKUTEN_APP_ID && RAKUTEN_ACCESS_KEY) {
+  if (SERPER_API_KEY) sources.push(() => searchShopping(SERPER_API_KEY, { country, ...opts }));
+  if (country === "jp" && RAKUTEN_APP_ID && RAKUTEN_ACCESS_KEY) {
     sources.push(() => searchRakuten({ appId: RAKUTEN_APP_ID, accessKey: RAKUTEN_ACCESS_KEY, referer: RAKUTEN_REFERER }, opts));
   }
   if (sources.length === 0) {
-    throw new AppError(503, "price_source_not_configured", "Set YAHOO_APP_ID or RAKUTEN_APP_ID and RAKUTEN_ACCESS_KEY on the server");
+    throw new AppError(503, "price_source_not_configured", "SERPER_API_KEY is not set on the server");
   }
-  const hits = await cached(defaultStore(), `jp:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
+  return cached(defaultStore(), `${country}:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
     const results = await Promise.allSettled(sources.map((run) => run()));
     const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (ok.length === 0 && failed) throw failed.reason;
     return sortHits(ok.flat());
   });
-  return c.json(hits);
+}
+
+app.get(ENDPOINTS.jpPrices, async (c) => {
+  const { q, qJa, brand } = parseOrThrow(JpQuery, c.req.query());
+  return c.json(await shoppingHits(c, "jp", q, qJa, brand));
+});
+
+app.get(ENDPOINTS.sgPrices, async (c) => {
+  const { q, brand } = parseOrThrow(JpQuery, c.req.query());
+  return c.json(await shoppingHits(c, "sg", q, undefined, brand));
 });
 
 const SgQuery = z.object({ q: z.string().trim().min(1).max(200), category: Category.default("other") });

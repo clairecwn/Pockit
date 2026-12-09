@@ -27,6 +27,7 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [taxFree, setTaxFree] = useState(true);
   const [hits, setHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
+  const [homeHits, setHomeHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
   const [links, setLinks] = useState<Remote<StoreLink[]>>({ state: "loading" });
   const id = useRef(crypto.randomUUID());
   const { result: rate } = useRate();
@@ -35,16 +36,20 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
   useEffect(() => {
     let live = true;
     setHits({ state: "loading" });
+    setHomeHits({ state: "loading" });
     setLinks({ state: "loading" });
     const q = searchGuess.searchQuery || searchGuess.name;
     api.jpPrices({ query: q, queryJa: searchGuess.searchQueryJa, brand: searchGuess.brand })
       .then((data) => live && setHits({ state: "ok", data: data.filter((h) => h.currency === "JPY") }))
       .catch((e) => live && setHits({ state: "error", message: describeError(e) }));
+    api.sgPrices({ query: q, brand: searchGuess.brand })
+      .then((data) => live && setHomeHits({ state: "ok", data: data.filter((h) => h.currency === home) }))
+      .catch((e) => live && setHomeHits({ state: "error", message: describeError(e) }));
     api.sgLinks({ query: q, category: searchGuess.category })
       .then((data) => live && setLinks({ state: "ok", data }))
       .catch((e) => live && setLinks({ state: "error", message: describeError(e) }));
     return () => { live = false; };
-  }, [api, searchGuess, online]);
+  }, [api, searchGuess, online, home]);
 
   // Prefill a previously saved home price for the product as currently edited (same key "Remember this price" saves under).
   const guessKey = productKey(guess);
@@ -149,6 +154,12 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
           <button className="btn quiet" disabled={homePrice == null} onClick={rememberHome}>Remember this price</button>
           <span className="muted" role="status">{savedNote}</span>
         </div>
+        <ListingList remote={homeHits} empty={`No ${home} listings found. Check the store links below.`} render={(h) => (
+          <button className="item" onClick={() => { setHomeText(String(h.price)); setSavedNote(null); }}>
+            <span><strong className="num">{money(h.price, h.currency)}</strong> <span className="chip">{TIER_LABEL[h.matchTier]}</span></span>
+            <span className="muted">{h.title} · {h.shop}</span>
+          </button>
+        )} />
         <ListingList remote={links} empty="No store links found." render={(l) => (
           <a href={l.url} target="_blank" rel="noopener noreferrer"><strong>{l.store}</strong><span className="muted">{l.country === "SG" ? "Singapore" : "Japan"} · opens in browser</span></a>
         )} />

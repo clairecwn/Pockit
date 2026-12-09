@@ -51,6 +51,8 @@ export function createApi({ baseUrl, fetchImpl, timeoutMs = 12000 }: ApiOptions)
     identify: (req: IdentifyRequest) => request(ENDPOINTS.identify, ProductGuess, postJson(req)),
     jpPrices: (q: { query: string; queryJa?: string | null; brand?: string | null }) =>
       request(ENDPOINTS.jpPrices, z.array(PriceHit), undefined, { q: q.query, qJa: q.queryJa ?? undefined, brand: q.brand ?? undefined }),
+    sgPrices: (q: { query: string; brand?: string | null }) =>
+      request(ENDPOINTS.sgPrices, z.array(PriceHit), undefined, { q: q.query, brand: q.brand ?? undefined }),
     sgLinks: (q: { query: string; category?: string }) => request(ENDPOINTS.sgLinks, z.array(StoreLink), undefined, { q: q.query, category: q.category }),
     fx: (from: string, to: string) => request(ENDPOINTS.fx, FxRate, undefined, { from, to }),
     translate: (text: string, from: string, to: string) => request(ENDPOINTS.translate, TranslateResponse, postJson({ text, from, to })),
