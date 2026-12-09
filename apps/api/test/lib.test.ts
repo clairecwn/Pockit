@@ -95,3 +95,14 @@ describe("splitIngredients", () => {
     expect(splitIngredients(undefined)).toEqual([]);
   });
 });
+
+describe("nearby helpers", () => {
+  it("measures distance and picks the query", async () => {
+    const { distanceM, nearbyQuery } = await import("../src/adapters/serper-maps");
+    expect(distanceM({ lat: 35.6909, lng: 139.7003 }, { lat: 35.6909, lng: 139.7003 })).toBe(0);
+    expect(distanceM({ lat: 35.6909, lng: 139.7003 }, { lat: 35.7009, lng: 139.7003 })).toBeGreaterThan(1100);
+    expect(nearbyQuery("makeup", "Canmake")).toBe("Canmake drugstore");
+    expect(nearbyQuery("shoes", "Asics")).toBe("Asics");
+    expect(nearbyQuery("food")).toBe("supermarket");
+  });
+});

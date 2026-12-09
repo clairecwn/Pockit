@@ -79,12 +79,42 @@ export type Deal = z.infer<typeof Deal>;
 export const TranslateRequest = z.object({ text: z.string().min(1).max(2000), from: z.string(), to: z.string() });
 export const TranslateResponse = z.object({ text: z.string() });
 
+/** Where the user was, rounded to about 100 m so history never holds an exact position. */
+export const Place = z.object({ area: z.string(), lat: z.number(), lng: z.number() });
+export type Place = z.infer<typeof Place>;
+
+export const NearbyQuery = z.object({
+  lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180),
+  category: Category.default("other"), brand: z.string().trim().max(80).optional(),
+});
+export const NearbyShop = z.object({
+  name: z.string(), type: z.string().nullable(), address: z.string().nullable(),
+  distanceM: z.number(), mapsUrl: z.string().url(), rating: z.number().nullable(),
+});
+export type NearbyShop = z.infer<typeof NearbyShop>;
+
 /** Local-only record of every comparison; exportable later as training data. */
 export const ScanLog = z.object({
   id: z.string(), at: z.string(), guess: ProductGuess, jpPriceJpy: z.number().nullable(), homePrice: z.number().nullable(),
+  store: z.string().nullable().default(null), place: Place.nullable().default(null),
   verdict: z.enum(["buy-in-japan", "buy-at-home", "close", "unknown"]), userCorrectedGuess: ProductGuess.nullable(),
 });
 export type ScanLog = z.infer<typeof ScanLog>;
+
+/**
+ * How the shelf price here sits against what the item sells for elsewhere in the country.
+ * "typical" is the median listing; within +-5% of it counts as the usual price.
+ */
+export function priceHereVsElsewhere(hereYen: number, elsewhereYen: number[]) {
+  const xs = elsewhereYen.filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!xs.length) return null;
+  const mid = Math.floor(xs.length / 2);
+  const typical = xs.length % 2 ? xs[mid]! : Math.round((xs[mid - 1]! + xs[mid]!) / 2);
+  const lowest = xs[0]!;
+  const diff = hereYen - typical;
+  const position = Math.abs(diff) <= typical * 0.05 ? "usual" : diff > 0 ? "above" : "below";
+  return { typical, lowest, diff, position: position as "usual" | "above" | "below", count: xs.length };
+}
 
 /** Verdict maths lives here so web and api agree. Both prices in the home currency. */
 export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFreeRate: number; closeBand?: number }) {
@@ -95,7 +125,7 @@ export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFr
   return { effectiveJpPrice, saving, verdict } as const;
 }
 
-export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;
+export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals", nearby: "/api/nearby" } as const;
 
 /** Per-property similarity, each 0 to 1, as judged against the scanned product's profile. */
 export const SimilarityScores = z.object({

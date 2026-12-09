@@ -47,6 +47,11 @@ export function SettingsScreen() {
           <input id="tax" className="input" inputMode="decimal" value={pct} onChange={(e) => onPct(e.target.value)} />
           <p className="muted">Japan's consumption tax is 10% on most goods. Tourist tax-free rules, minimum spend and how refunds work have changed before and may change again. Pockit only estimates, so confirm in the shop.</p>
         </div>
+        <label className="switch">
+          <input type="checkbox" checked={settings.useLocation} onChange={(e) => update({ useLocation: e.target.checked })} />
+          <span>Use my location</span>
+        </label>
+        <p className="muted">Finds shops near you and remembers which area you saw a price in. Saved on this phone only, rounded to about 100 m.</p>
         <div className="field">
           <label htmlFor="api">API URL</label>
           <input id="api" className="input" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder={import.meta.env.VITE_API_URL || "https://..."} value={settings.apiUrl} onChange={(e) => update({ apiUrl: e.target.value.trim() })} />

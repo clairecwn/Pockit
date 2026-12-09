@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Deal, ENDPOINTS, FxRate, PriceHit, ProductGuess, SimilarItem, StoreLink, TranslateResponse, type IdentifyRequest, type SimilarRequest } from "@pockit/shared";
+import { Deal, ENDPOINTS, FxRate, NearbyShop, PriceHit, ProductGuess, SimilarItem, StoreLink, TranslateResponse, type IdentifyRequest, type SimilarRequest } from "@pockit/shared";
 
 export class ApiError extends Error {
   constructor(readonly kind: "offline" | "timeout" | "http" | "bad-response", message: string, readonly status?: number) {
@@ -58,6 +58,8 @@ export function createApi({ baseUrl, fetchImpl, timeoutMs = 12000 }: ApiOptions)
     fx: (from: string, to: string) => request(ENDPOINTS.fx, FxRate, undefined, { from, to }),
     translate: (text: string, from: string, to: string) => request(ENDPOINTS.translate, TranslateResponse, postJson({ text, from, to })),
     deals: () => request(ENDPOINTS.deals, z.array(Deal)),
+    nearby: (q: { lat: number; lng: number; category?: string; brand?: string | null }) =>
+      request(ENDPOINTS.nearby, z.array(NearbyShop), undefined, { lat: String(q.lat), lng: String(q.lng), category: q.category, brand: q.brand ?? undefined }),
   };
 }
 

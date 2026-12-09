@@ -27,3 +27,13 @@ describe("data/catalog/brands.json", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 });
+
+describe("priceHereVsElsewhere", async () => {
+  const { priceHereVsElsewhere } = await import("../src/index");
+  it("compares the shelf price with the median elsewhere", () => {
+    expect(priceHereVsElsewhere(1100, [880, 638, 880, 1780])).toEqual({ typical: 880, lowest: 638, diff: 220, position: "above", count: 4 });
+    expect(priceHereVsElsewhere(900, [880, 880, 900])?.position).toBe("usual");
+    expect(priceHereVsElsewhere(500, [880])?.position).toBe("below");
+    expect(priceHereVsElsewhere(500, [])).toBeNull();
+  });
+});

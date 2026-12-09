@@ -19,8 +19,8 @@ describe("helpers", () => {
     const mem = new Map<string, string>();
     const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
     expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
-    saveSettings({ homeCurrency: "USD", taxFreeRate: 0.08, apiUrl: "http://a" }, store);
-    expect(loadSettings(store).taxFreeRate).toBe(0.08);
+    saveSettings({ homeCurrency: "USD", taxFreeRate: 0.08, apiUrl: "http://a", useLocation: true }, store);
+    expect(loadSettings(store)).toMatchObject({ taxFreeRate: 0.08, useLocation: true });
     mem.set("pockit.settings", JSON.stringify({ taxFreeRate: 5 }));
     expect(loadSettings(store).taxFreeRate).toBe(0.1);
   });

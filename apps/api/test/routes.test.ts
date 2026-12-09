@@ -198,3 +198,28 @@ describe("POST /api/similar", () => {
     expect(await res.json()).toMatchObject([{ name: "Pro Cheek Brush #45", score: 81, matches: ["powder cheek brush"], differences: ["synthetic hair"], hit: { shop: "Sephora.sg", price: 38, storeType: "store" } }]);
   });
 });
+
+describe("GET /api/nearby", () => {
+  const places = {
+    places: [
+      { title: "Far Shop", latitude: 35.75, longitude: 139.75, cid: "9" },
+      { title: "Onitsuka Tiger Shinjuku", latitude: 35.6915, longitude: 139.7005, type: "Shoe store", rating: 4.5, cid: "123" },
+      { title: "No coordinates" },
+    ],
+  };
+  it("returns shops within 2 km, nearest first, with a maps link", async () => {
+    let sent: { q?: string; ll?: string } = {};
+    vi.stubGlobal("fetch", mockFetch({ "serper.dev/maps": (_u, init) => { sent = JSON.parse(String(init?.body)); return json(places); } }));
+    const res = await app.request("/api/nearby?lat=35.69091&lng=139.70032&category=shoes&brand=Onitsuka%20Tiger", {}, { SERPER_API_KEY: "S" });
+    expect(res.status).toBe(200);
+    const shops = (await res.json()) as { name: string; distanceM: number; mapsUrl: string }[];
+    expect(shops.map((s) => s.name)).toEqual(["Onitsuka Tiger Shinjuku"]);
+    expect(shops[0]!.distanceM).toBeLessThan(100);
+    expect(shops[0]!.mapsUrl).toBe("https://maps.google.com/?cid=123");
+    expect(sent).toMatchObject({ q: "Onitsuka Tiger", ll: "@35.691,139.7,15z" });
+  });
+  it("rejects bad coordinates and needs a Serper key", async () => {
+    expect((await app.request("/api/nearby?lat=200&lng=0", {}, { SERPER_API_KEY: "S" })).status).toBe(400);
+    expect((await app.request("/api/nearby?lat=35&lng=139", {}, {})).status).toBe(503);
+  });
+});

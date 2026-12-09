@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Category, type PriceHit, type ProductGuess, type SimilarItem, type StoreLink } from "@pockit/shared";
+import { Category, type NearbyShop, type Place, type PriceHit, type ProductGuess, type SimilarItem, type StoreLink } from "@pockit/shared";
+import { LocalPrice, type Remote } from "../components/LocalPrice";
 import { VerdictCard } from "../components/VerdictCard";
 import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
 import { compare, sameGuess, TIER_LABEL } from "../lib/compare";
-import { getHomePrice, productKey, putScan, saveHomePrice } from "../lib/db";
+import { getHomePrice, listSightings, productKey, putScan, saveHomePrice, type Sighting } from "../lib/db";
+import { locate } from "../lib/location";
 import { money, parseAmount, shortDate } from "../lib/format";
 import { useRate } from "../lib/use-rate";
-
-type Remote<T> = { state: "loading" } | { state: "ok"; data: T } | { state: "error"; message: string };
 
 const SOURCE_LABEL = (h: PriceHit) => (h.sameStore ? "Same store" : h.storeType === "store" ? "Has shops" : h.storeType === "online" ? "Online" : null);
 
@@ -19,7 +19,7 @@ interface Props {
 }
 
 export function CompareScreen({ initial, notice, onDone }: Props) {
-  const { api, settings, online } = useApp();
+  const { api, settings, update, online } = useApp();
   const home = settings.homeCurrency;
   const [guess, setGuess] = useState(initial);
   const [searchGuess, setSearchGuess] = useState(initial);
@@ -34,7 +34,32 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
   const [searchStore, setSearchStore] = useState("");
   const [similar, setSimilar] = useState<Remote<SimilarItem[]> | null>(null);
   const [links, setLinks] = useState<Remote<StoreLink[]>>({ state: "loading" });
+  const [place, setPlace] = useState<Remote<Place> | null>(null);
+  const [nearby, setNearby] = useState<Remote<NearbyShop[]> | null>(null);
+  const [sightings, setSightings] = useState<Sighting[]>([]);
   const id = useRef(crypto.randomUUID());
+
+  const findPlace = () => {
+    setPlace({ state: "loading" });
+    locate()
+      .then((p) => setPlace({ state: "ok", data: p }))
+      .catch((e) => setPlace({ state: "error", message: e instanceof Error ? e.message : "Location unavailable." }));
+  };
+  // Location is only read once the user has turned it on.
+  useEffect(() => {
+    if (settings.useLocation && place === null) findPlace();
+  }, [settings.useLocation]);
+  const turnOnLocation = () => {
+    update({ useLocation: true });
+    if (place === null) findPlace();
+  };
+  const findNearby = () => {
+    if (place?.state !== "ok") return;
+    setNearby({ state: "loading" });
+    api.nearby({ lat: place.data.lat, lng: place.data.lng, category: searchGuess.category, brand: searchGuess.brand })
+      .then((data) => setNearby({ state: "ok", data }))
+      .catch((e) => setNearby({ state: "error", message: describeError(e) }));
+  };
   const { result: rate } = useRate();
 
   // Fetch listings whenever the guess used for searching changes.
@@ -48,6 +73,7 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
       .then((data) => live && setHits({ state: "ok", data: data.filter((h) => h.currency === "JPY") }))
       .catch((e) => live && setHits({ state: "error", message: describeError(e) }));
     setSimilar(null);
+    setNearby(null);
     api.sgPrices({ query: q, brand: searchGuess.brand, category: searchGuess.category, store: searchStore })
       .then((data) => live && setHomeHits({ state: "ok", data: data.filter((h) => h.currency === home) }))
       .catch((e) => live && setHomeHits({ state: "error", message: describeError(e) }));
@@ -81,6 +107,10 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
     return () => { live = false; };
   }, [guessKey, home]);
 
+  useEffect(() => {
+    listSightings(guess, id.current).then(setSightings).catch(() => undefined);
+  }, [guessKey]);
+
   const jpYen = parseAmount(yen);
   const homePrice = parseAmount(homeText);
   const rateInfo = rate ? { value: rate.rate.rate, asOf: rate.rate.asOf, stale: rate.stale } : null;
@@ -95,11 +125,12 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
     const t = setTimeout(() => {
       putScan({
         id: id.current, at: new Date().toISOString(), guess: initial, jpPriceJpy: jpYen, homePrice,
+        store: store.trim() || null, place: place?.state === "ok" ? place.data : null,
         verdict: result.verdict, userCorrectedGuess: sameGuess(initial, guess) ? null : guess,
       }).catch(() => undefined);
     }, 700);
     return () => clearTimeout(t);
-  }, [jpYen, homePrice, result.verdict, guess, initial]);
+  }, [jpYen, homePrice, result.verdict, guess, initial, store, place]);
 
   const edit = (patch: Partial<ProductGuess>) => setGuess((g) => ({ ...g, ...patch }));
   const rememberHome = async () => {
@@ -158,6 +189,8 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
           <input type="checkbox" checked={taxFree} onChange={(e) => setTaxFree(e.target.checked)} />
           <span>Assume tax-free purchase ({Math.round(settings.taxFreeRate * 100)}% off)</span>
         </label>
+        <LocalPrice hereYen={pickedHit ? null : jpYen} elsewhereYen={hits.state === "ok" ? hits.data.filter((h) => h.matchTier !== "similar").map((h) => h.price) : null}
+          sightings={sightings} locationOn={settings.useLocation} place={place} nearby={nearby} onTurnOn={turnOnLocation} onFindNearby={findNearby} />
         <ListingList remote={hits} empty="No Japanese listings found. Use the tag price." render={(h) => (
           <button className="item" aria-pressed={pickedHit === h} onClick={() => pick(h)}>
             <span><strong className="num">{money(h.price, "JPY")}</strong> <span className="chip">{TIER_LABEL[h.matchTier]}</span></span>

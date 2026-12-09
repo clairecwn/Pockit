@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { Category, Deal, ENDPOINTS, IdentifyRequest, SimilarRequest, similarityScore, TranslateRequest, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
+import { Category, Deal, ENDPOINTS, IdentifyRequest, NearbyQuery, SimilarRequest, similarityScore, TranslateRequest, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
 import { GeminiClient } from "./adapters/gemini";
 import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
 import { searchShopping } from "./adapters/serper";
+import { searchNearby } from "./adapters/serper-maps";
 import { sortHits } from "./lib/match";
 import { keepRetail } from "./lib/merchants";
 import { searchSg } from "./lib/sg-search";
@@ -157,6 +158,20 @@ app.post(ENDPOINTS.similar, async (c) => {
     return found.filter((x): x is SimilarItem => x !== null && x.score >= MIN_SIMILARITY).sort((a, b) => b.score - a.score);
   });
   return c.json(items);
+});
+
+const NEARBY_TTL = 86_400;
+
+app.get(ENDPOINTS.nearby, async (c) => {
+  const q = parseOrThrow(NearbyQuery, c.req.query());
+  const key = serperKey(c.env);
+  // Round to about 100 m: nearby phones share a cache entry and no exact position is kept.
+  const lat = Math.round(q.lat * 1000) / 1000;
+  const lng = Math.round(q.lng * 1000) / 1000;
+  const shops = await cached(defaultStore(), `v1:nearby:${lat},${lng}|${q.category}|${q.brand ?? ""}`, NEARBY_TTL, () =>
+    searchNearby(key, { lat, lng, category: q.category, brand: q.brand }),
+  );
+  return c.json(shops);
 });
 
 const SgQuery = z.object({ q: z.string().trim().min(1).max(200), category: Category.default("other") });

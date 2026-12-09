@@ -42,6 +42,16 @@ export async function listScans(): Promise<ScanLog[]> {
   return all.reverse();
 }
 
+export interface Sighting { yen: number; store: string | null; area: string | null; at: string }
+
+/** Earlier shelf prices the user entered for the same product, newest first. */
+export async function listSightings(guess: Pick<ProductGuess, "brand" | "name" | "barcode">, excludeId?: string): Promise<Sighting[]> {
+  const key = productKey(guess);
+  return (await listScans())
+    .filter((s) => s.id !== excludeId && s.jpPriceJpy != null && productKey(s.userCorrectedGuess ?? s.guess) === key)
+    .map((s) => ({ yen: s.jpPriceJpy!, store: s.store ?? null, area: s.place?.area ?? null, at: s.at }));
+}
+
 export async function exportScansJson(): Promise<string> {
   return JSON.stringify({ app: "pockit", exportedAt: new Date().toISOString(), scans: await listScans() }, null, 2);
 }
