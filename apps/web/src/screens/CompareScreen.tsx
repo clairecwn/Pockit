@@ -136,6 +136,7 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
             {Category.options.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
+        <ProfileSummary profile={guess.profile} />
         {!sameGuess(searchGuess, guess) && (
           <button className="btn quiet" onClick={() => setSearchGuess(guess)}>Search again with these changes</button>
         )}
@@ -188,9 +189,11 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
         ) : (
           <ListingList remote={similar} empty="No comparable products found at local shops." render={(s) => (
             <button className="item" onClick={() => { setHomeText(String(s.hit.price)); setSavedNote(null); }}>
-              <span><strong className="num">{money(s.hit.price, s.hit.currency)}</strong>{SOURCE_LABEL(s.hit) && <span className="chip">{SOURCE_LABEL(s.hit)}</span>}</span>
+              <span><strong className="num">{money(s.hit.price, s.hit.currency)}</strong> <span className="chip">{s.score}% similar</span>{SOURCE_LABEL(s.hit) && <span className="chip">{SOURCE_LABEL(s.hit)}</span>}</span>
               <span>{s.brand} {s.name}</span>
-              <span className="muted">{s.reason} · {s.hit.shop}</span>
+              {s.matches.length > 0 && <span className="muted">Same: {s.matches.join(", ")}</span>}
+              {s.differences.length > 0 && <span className="muted">Differs: {s.differences.join(", ")}</span>}
+              <span className="muted">{s.hit.shop}</span>
             </button>
           )} />
         )}
@@ -211,4 +214,25 @@ function ListingList<T>({ remote, empty, render }: { remote: Remote<T[]>; empty:
   if (remote.state === "error") return <p className="muted" role="status">Listings unavailable: {remote.message}</p>;
   if (!remote.data.length) return <p className="muted">{empty}</p>;
   return <ul className="list">{remote.data.slice(0, 6).map((d, i) => <li key={i}>{render(d)}</li>)}</ul>;
+}
+
+/** What the scan read or inferred about the product; similar products are scored against this. */
+function ProfileSummary({ profile }: { profile: ProductGuess["profile"] }) {
+  const rows: [string, string][] = [
+    ["What it is", [profile.form, profile.finish].filter(Boolean).join(", ")],
+    ["For", profile.purpose ?? ""],
+    ["Made of", profile.materials.join(", ")],
+    ["Key ingredients", profile.keyIngredients.slice(0, 6).join(", ")],
+    ["Claims", profile.claims.join(", ")],
+    ["Price tier", profile.priceTier ?? ""],
+  ];
+  const shown = rows.filter(([, v]) => v);
+  if (!shown.length) return null;
+  return (
+    <dl className="profile">
+      {shown.map(([k, v]) => (
+        <div key={k}><dt className="muted">{k}</dt><dd>{v}</dd></div>
+      ))}
+    </dl>
+  );
 }

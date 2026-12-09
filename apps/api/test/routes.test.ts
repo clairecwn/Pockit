@@ -183,8 +183,10 @@ describe("POST /api/similar", () => {
   it("keeps only candidates that a Singapore retailer actually lists", async () => {
     vi.stubGlobal("fetch", mockFetch({
       generateContent: () => json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ candidates: [
-        { brand: "Sephora Collection", name: "Pro Cheek Brush #45", reason: "Soft dense cheek brush" },
-        { brand: "Unlisted", name: "Ghost Brush", reason: "Not sold locally" },
+        { brand: "Sephora Collection", name: "Pro Cheek Brush #45", reason: "Soft dense cheek brush", scores: { purpose: 1, form: 0.9, finish: 0.8, materials: 0.5, priceTier: 0.6 }, matches: ["powder cheek brush"], differences: ["synthetic hair"] },
+        { brand: "Sephora Collection", name: "Pro Cheek Brush #46", reason: "Weak match, scored out of 10", scores: { purpose: 5, form: 3, finish: 2, materials: 1, priceTier: 2 } },
+        { brand: "Broken", reason: "missing name is skipped" },
+        { brand: "Unlisted", name: "Ghost Brush", reason: "Not sold locally", scores: { purpose: 1, form: 1, finish: 1, materials: 1, priceTier: 1 } },
       ] }) }] } }] }),
       "google.serper.dev/shopping": (_u, init) => {
         const q = JSON.parse(String(init?.body)).q as string;
@@ -192,6 +194,7 @@ describe("POST /api/similar", () => {
       },
     }));
     const res = await app.request("/api/similar", { method: "POST", body: JSON.stringify({ guess }), headers: { "content-type": "application/json" } }, { SERPER_API_KEY: "S", GEMINI_API_KEY: "G" });
-    expect(await res.json()).toMatchObject([{ brand: "Sephora Collection", hit: { shop: "Sephora.sg", price: 38, storeType: "store" } }]);
+    // 0.35*1 + 0.2*0.9 + 0.15*0.8 + 0.2*0.5 + 0.1*0.6 = 0.81; the weak match (0.32) and the unlisted one are dropped.
+    expect(await res.json()).toMatchObject([{ name: "Pro Cheek Brush #45", score: 81, matches: ["powder cheek brush"], differences: ["synthetic hair"], hit: { shop: "Sephora.sg", price: 38, storeType: "store" } }]);
   });
 });

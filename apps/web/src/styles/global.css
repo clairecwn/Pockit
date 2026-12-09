@@ -94,3 +94,7 @@ textarea.input { padding: var(--s-3) var(--s-4); min-height: 96px; resize: verti
 .pad button { min-height: 64px; font-size: 26px; font-weight: 600; border-radius: var(--r-m); border: 0; background: var(--surface); box-shadow: 0 0 0 1px var(--line) inset; cursor: pointer; font-family: var(--font-num); }
 .pad button:active { background: var(--surface-2); }
 .display { text-align: right; font-size: 44px; font-weight: 700; font-family: var(--font-num); overflow-x: auto; white-space: nowrap; }
+
+.profile { display: grid; gap: 4px; margin: 0; }
+.profile div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 8px; }
+.profile dt, .profile dd { margin: 0; }

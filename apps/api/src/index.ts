@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { Category, Deal, ENDPOINTS, IdentifyRequest, SimilarRequest, TranslateRequest, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
+import { Category, Deal, ENDPOINTS, IdentifyRequest, SimilarRequest, similarityScore, TranslateRequest, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
 import { GeminiClient } from "./adapters/gemini";
 import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
@@ -134,23 +134,27 @@ app.get(ENDPOINTS.sgPrices, async (c) => {
 });
 
 const SIMILAR_TTL = 86_400;
+/** Below this weighted score a suggestion is not shown. */
+const MIN_SIMILARITY = 55;
 
 app.post(ENDPOINTS.similar, async (c) => {
   const { guess, store } = parseOrThrow(SimilarRequest, await c.req.json().catch(() => ({})));
   if (!c.env?.GEMINI_API_KEY) throw new AppError(503, "gemini_not_configured", "GEMINI_API_KEY is not set on the server");
   const key = serperKey(c.env);
   const ai = new GeminiClient(c.env.GEMINI_API_KEY);
-  const items = await cached(defaultStore(), `v1:similar:${guess.brand ?? ""}|${guess.name}|${store ?? ""}`, SIMILAR_TTL, async () => {
+  const items = await cached(defaultStore(), `v2:similar:${guess.brand ?? ""}|${guess.name}|${store ?? ""}`, SIMILAR_TTL, async () => {
     const candidates = await ai.similar(guess, store);
     // Keep a candidate only if a local retailer lists it; a chain with physical shops beats a marketplace seller.
     const found = await Promise.all(
       candidates.map(async (cand) => {
         const hits = await searchSg(key, { q: `${cand.brand} ${cand.name}`, brand: cand.brand, category: guess.category, chains: 0 }).catch(() => []);
         const hit = hits.find((h) => h.storeType === "store") ?? hits[0];
-        return hit ? { ...cand, hit } : null;
+        if (!hit) return null;
+        const { scores, ...rest } = cand;
+        return { ...rest, score: similarityScore(scores), hit };
       }),
     );
-    return found.filter((x): x is SimilarItem => x !== null);
+    return found.filter((x): x is SimilarItem => x !== null && x.score >= MIN_SIMILARITY).sort((a, b) => b.score - a.score);
   });
   return c.json(items);
 });

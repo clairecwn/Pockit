@@ -4,6 +4,18 @@ export const Category = z.enum(["shoes", "clothing", "bags", "makeup", "skincare
 export type Category = z.infer<typeof Category>;
 
 /** What the user is looking at. Produced by /api/identify or typed by hand. */
+/** What the product is and is made of: read from the label where visible, otherwise inferred. Drives similar products. */
+export const ProductProfile = z.object({
+  purpose: z.string().nullable().default(null), // e.g. "adds a natural flush to cheeks"
+  form: z.string().nullable().default(null), // e.g. "liquid blush", "round cheek brush", "running shoe"
+  finish: z.string().nullable().default(null), // e.g. "dewy", "matte", "suede upper"
+  materials: z.array(z.string()).default([]), // e.g. "goat hair", "leather", "nylon"
+  keyIngredients: z.array(z.string()).default([]),
+  claims: z.array(z.string()).default([]), // e.g. "12-hour wear", "fragrance-free"
+  priceTier: z.enum(["budget", "mid", "premium", "luxury"]).nullable().default(null),
+});
+export type ProductProfile = z.infer<typeof ProductProfile>;
+
 export const ProductGuess = z.object({
   brand: z.string().nullable(),
   name: z.string(),
@@ -13,6 +25,7 @@ export const ProductGuess = z.object({
   searchQuery: z.string(), // best English query for price search
   searchQueryJa: z.string().nullable().default(null), // Japanese query for Rakuten
   confidence: z.number().min(0).max(1),
+  profile: ProductProfile.default({}),
 });
 export type ProductGuess = z.infer<typeof ProductGuess>;
 
@@ -40,7 +53,10 @@ export type PriceHit = z.infer<typeof PriceHit>;
 export const SimilarItem = z.object({
   brand: z.string(),
   name: z.string(),
-  reason: z.string(), // why it is comparable: purpose, finish, materials, ingredients
+  reason: z.string(), // why it is comparable, in one sentence
+  score: z.number().int().min(0).max(100), // weighted similarity, see similarityScore
+  matches: z.array(z.string()).default([]), // properties it shares
+  differences: z.array(z.string()).default([]), // properties that differ
   hit: PriceHit,
 });
 export type SimilarItem = z.infer<typeof SimilarItem>;
@@ -80,3 +96,21 @@ export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFr
 }
 
 export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;
+
+/** Per-property similarity, each 0 to 1, as judged against the scanned product's profile. */
+export const SimilarityScores = z.object({
+  purpose: z.number().min(0).max(1),
+  form: z.number().min(0).max(1),
+  finish: z.number().min(0).max(1),
+  materials: z.number().min(0).max(1), // materials for goods, ingredients for beauty and food
+  priceTier: z.number().min(0).max(1),
+});
+export type SimilarityScores = z.infer<typeof SimilarityScores>;
+
+/** Fixed weights: doing the same job matters most, price tier least. Sums to 1. */
+export const SIMILARITY_WEIGHTS: SimilarityScores = { purpose: 0.35, form: 0.2, finish: 0.15, materials: 0.2, priceTier: 0.1 };
+
+export function similarityScore(s: SimilarityScores): number {
+  const total = (Object.keys(SIMILARITY_WEIGHTS) as (keyof SimilarityScores)[]).reduce((sum, k) => sum + SIMILARITY_WEIGHTS[k] * s[k], 0);
+  return Math.round(total * 100);
+}

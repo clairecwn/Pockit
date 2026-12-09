@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { cached, type CacheStore } from "../src/lib/cache";
 import { fetchJson } from "../src/lib/http";
 import { isJpRetail, isSgRetail } from "../src/lib/merchants";
+import { splitIngredients } from "../src/adapters/open-facts";
+import { similarityScore } from "@pockit/shared";
 import { buildSgLinks } from "../src/lib/sg-links";
 import { AppError } from "../src/lib/errors";
 import { json } from "./helpers";
@@ -76,5 +78,20 @@ describe("merchant filters", () => {
     for (const no of ["メルカリ", "Yahoo!オークション", "ラクマ", "セカンドストリート", "eBay"]) expect(isJpRetail(h(no)), no).toBe(false);
     expect(isJpRetail(h("ABC-MART", "【中古】アシックス ゲルカヤノ"))).toBe(false);
     expect(isSgRetail(h("Shopee", "Pre-owned Sony WH-1000XM5"))).toBe(false);
+  });
+});
+
+describe("similarity formula", () => {
+  it("weights purpose most and price tier least", () => {
+    expect(similarityScore({ purpose: 1, form: 1, finish: 1, materials: 1, priceTier: 1 })).toBe(100);
+    expect(similarityScore({ purpose: 1, form: 0, finish: 0, materials: 0, priceTier: 0 })).toBe(35);
+    expect(similarityScore({ purpose: 0, form: 0, finish: 0, materials: 0, priceTier: 1 })).toBe(10);
+  });
+});
+
+describe("splitIngredients", () => {
+  it("keeps label order and drops percentages and notes", () => {
+    expect(splitIngredients("Ingredients: Aqua (Water), Glycerin 5%, Dimethicone; Mica [CI 77019]")).toEqual(["Aqua", "Glycerin", "Dimethicone", "Mica"]);
+    expect(splitIngredients(undefined)).toEqual([]);
   });
 });

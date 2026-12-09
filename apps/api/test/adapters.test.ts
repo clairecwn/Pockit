@@ -128,3 +128,11 @@ describe("serper shopping", () => {
     expect([parsePrice("¥12,800"), parsePrice("S$129.90"), parsePrice("12,800円"), parsePrice("free")]).toEqual([12800, 129.9, 12800, null]);
   });
 });
+
+describe("gemini similar", () => {
+  it("accepts a bare list and normalises 0-10 scores", async () => {
+    const reply = json({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ brand: "A", name: "B", reason: "r", scores: { purpose: 10, form: 8, finish: 1, materials: 0.5, priceTier: 0 } }]) }] } }] });
+    const out = await new GeminiClient("K", mockFetch({ generateContent: () => reply })).similar(guess as never);
+    expect(out).toMatchObject([{ brand: "A", scores: { purpose: 1, form: 0.8, finish: 1, materials: 0.5, priceTier: 0 } }]);
+  });
+});
