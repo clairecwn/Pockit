@@ -3,8 +3,8 @@ import { Category, ProductGuess } from "@pockit/shared";
 import { AppError } from "../lib/errors";
 import { defaultFetch, fetchJson, type Fetcher } from "../lib/http";
 
-/** Free-tier Flash model per https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-08). */
-export const GEMINI_MODEL = "gemini-3.8-flash";
+/** Free-tier Flash model per https://ai.google.dev/gemini-api/docs/pricing (3.8-flash hung in testing on 2026-12-09). */
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 const Reply = z.object({
