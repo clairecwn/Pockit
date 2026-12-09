@@ -1,13 +1,14 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { Category, Deal, ENDPOINTS, IdentifyRequest, TranslateRequest, type PriceHit, type ProductGuess } from "@pockit/shared";
+import { Category, Deal, ENDPOINTS, IdentifyRequest, SimilarRequest, TranslateRequest, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
 import { GeminiClient } from "./adapters/gemini";
 import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
-import { searchShopping, type ShopCountry } from "./adapters/serper";
+import { searchShopping } from "./adapters/serper";
 import { sortHits } from "./lib/match";
 import { keepRetail } from "./lib/merchants";
+import { searchSg } from "./lib/sg-search";
 import { fetchRate } from "./adapters/frankfurter";
 import { translateMyMemory } from "./adapters/my-memory";
 import { rawDeals } from "./data/deals-source";
@@ -85,35 +86,73 @@ const JpQuery = z.object({
   brand: z.string().trim().min(1).max(100).optional(),
 });
 
-async function shoppingHits(c: { env?: Env }, country: ShopCountry, q: string, qJa: string | undefined, brand: string | undefined) {
+async function jpHits(c: { env?: Env }, q: string, qJa: string | undefined, brand: string | undefined) {
   const { SERPER_API_KEY, RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER } = c.env ?? {};
-  const keyword = country === "jp" ? (qJa ?? q) : q;
-  const opts = { keyword, matchQueries: country === "jp" && qJa ? [q, qJa] : [q], brand: brand ?? null };
+  const keyword = qJa ?? q;
+  const opts = { keyword, matchQueries: qJa ? [q, qJa] : [q], brand: brand ?? null };
   const sources: (() => Promise<PriceHit[]>)[] = [];
-  if (SERPER_API_KEY) sources.push(() => searchShopping(SERPER_API_KEY, { country, ...opts }));
-  if (country === "jp" && RAKUTEN_APP_ID && RAKUTEN_ACCESS_KEY) {
+  if (SERPER_API_KEY) sources.push(() => searchShopping(SERPER_API_KEY, { country: "jp", ...opts }));
+  if (RAKUTEN_APP_ID && RAKUTEN_ACCESS_KEY) {
     sources.push(() => searchRakuten({ appId: RAKUTEN_APP_ID, accessKey: RAKUTEN_ACCESS_KEY, referer: RAKUTEN_REFERER }, opts));
   }
   if (sources.length === 0) {
     throw new AppError(503, "price_source_not_configured", "SERPER_API_KEY is not set on the server");
   }
-  return cached(defaultStore(), `v2:${country}:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
+  return cached(defaultStore(), `v3:jp:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
     const results = await Promise.allSettled(sources.map((run) => run()));
     const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (ok.length === 0 && failed) throw failed.reason;
-    return sortHits(keepRetail(country, ok.flat()));
+    return sortHits(keepRetail("jp", ok.flat()));
   });
 }
 
 app.get(ENDPOINTS.jpPrices, async (c) => {
   const { q, qJa, brand } = parseOrThrow(JpQuery, c.req.query());
-  return c.json(await shoppingHits(c, "jp", q, qJa, brand));
+  return c.json(await jpHits(c, q, qJa, brand));
 });
 
+const SgPriceQuery = z.object({
+  q: z.string().trim().min(1).max(200),
+  brand: z.string().trim().min(1).max(100).optional(),
+  category: Category.default("other"),
+  store: z.string().trim().min(1).max(80).optional(),
+});
+
+const serperKey = (env?: Env) => {
+  if (!env?.SERPER_API_KEY) throw new AppError(503, "price_source_not_configured", "SERPER_API_KEY is not set on the server");
+  return env.SERPER_API_KEY;
+};
+
 app.get(ENDPOINTS.sgPrices, async (c) => {
-  const { q, brand } = parseOrThrow(JpQuery, c.req.query());
-  return c.json(await shoppingHits(c, "sg", q, undefined, brand));
+  const { q, brand, category, store } = parseOrThrow(SgPriceQuery, c.req.query());
+  const key = serperKey(c.env);
+  const hits = await cached(defaultStore(), `v3:sg:${q}|${brand ?? ""}|${category}|${store ?? ""}`, JP_TTL, () =>
+    searchSg(key, { q, brand: brand ?? null, category, store }),
+  );
+  return c.json(hits);
+});
+
+const SIMILAR_TTL = 86_400;
+
+app.post(ENDPOINTS.similar, async (c) => {
+  const { guess, store } = parseOrThrow(SimilarRequest, await c.req.json().catch(() => ({})));
+  if (!c.env?.GEMINI_API_KEY) throw new AppError(503, "gemini_not_configured", "GEMINI_API_KEY is not set on the server");
+  const key = serperKey(c.env);
+  const ai = new GeminiClient(c.env.GEMINI_API_KEY);
+  const items = await cached(defaultStore(), `v1:similar:${guess.brand ?? ""}|${guess.name}|${store ?? ""}`, SIMILAR_TTL, async () => {
+    const candidates = await ai.similar(guess, store);
+    // Keep a candidate only if a local retailer lists it; a chain with physical shops beats a marketplace seller.
+    const found = await Promise.all(
+      candidates.map(async (cand) => {
+        const hits = await searchSg(key, { q: `${cand.brand} ${cand.name}`, brand: cand.brand, category: guess.category, chains: 0 }).catch(() => []);
+        const hit = hits.find((h) => h.storeType === "store") ?? hits[0];
+        return hit ? { ...cand, hit } : null;
+      }),
+    );
+    return found.filter((x): x is SimilarItem => x !== null);
+  });
+  return c.json(items);
 });
 
 const SgQuery = z.object({ q: z.string().trim().min(1).max(200), category: Category.default("other") });

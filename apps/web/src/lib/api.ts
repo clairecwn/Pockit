@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Deal, ENDPOINTS, FxRate, PriceHit, ProductGuess, StoreLink, TranslateResponse, type IdentifyRequest } from "@pockit/shared";
+import { Deal, ENDPOINTS, FxRate, PriceHit, ProductGuess, SimilarItem, StoreLink, TranslateResponse, type IdentifyRequest, type SimilarRequest } from "@pockit/shared";
 
 export class ApiError extends Error {
   constructor(readonly kind: "offline" | "timeout" | "http" | "bad-response", message: string, readonly status?: number) {
@@ -51,8 +51,9 @@ export function createApi({ baseUrl, fetchImpl, timeoutMs = 12000 }: ApiOptions)
     identify: (req: IdentifyRequest) => request(ENDPOINTS.identify, ProductGuess, postJson(req)),
     jpPrices: (q: { query: string; queryJa?: string | null; brand?: string | null }) =>
       request(ENDPOINTS.jpPrices, z.array(PriceHit), undefined, { q: q.query, qJa: q.queryJa ?? undefined, brand: q.brand ?? undefined }),
-    sgPrices: (q: { query: string; brand?: string | null }) =>
-      request(ENDPOINTS.sgPrices, z.array(PriceHit), undefined, { q: q.query, brand: q.brand ?? undefined }),
+    sgPrices: (q: { query: string; brand?: string | null; category?: string; store?: string }) =>
+      request(ENDPOINTS.sgPrices, z.array(PriceHit), undefined, { q: q.query, brand: q.brand ?? undefined, category: q.category, store: q.store || undefined }),
+    similar: (req: SimilarRequest) => request(ENDPOINTS.similar, z.array(SimilarItem), postJson(req)),
     sgLinks: (q: { query: string; category?: string }) => request(ENDPOINTS.sgLinks, z.array(StoreLink), undefined, { q: q.query, category: q.category }),
     fx: (from: string, to: string) => request(ENDPOINTS.fx, FxRate, undefined, { from, to }),
     translate: (text: string, from: string, to: string) => request(ENDPOINTS.translate, TranslateResponse, postJson({ text, from, to })),

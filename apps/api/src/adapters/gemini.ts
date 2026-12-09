@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { Category, ProductGuess } from "@pockit/shared";
+
+export interface SimilarCandidate { brand: string; name: string; reason: string }
+const Candidates = z.object({ candidates: z.array(z.object({ brand: z.string(), name: z.string(), reason: z.string() })).max(6) });
 import { AppError } from "../lib/errors";
 import { defaultFetch, fetchJson, type Fetcher } from "../lib/http";
 
@@ -38,6 +41,27 @@ export class GeminiClient {
     const r = ProductGuess.safeParse(json);
     if (!r.success) throw new AppError(502, "invalid_model_output", "Gemini output did not match ProductGuess");
     return r.data;
+  }
+
+  /** Products that do the same job, sold by Singapore retailers. Prices come from a separate search, never from here. */
+  async similar(guess: ProductGuess, store?: string): Promise<SimilarCandidate[]> {
+    const prompt = `A shopper in Japan is looking at this product${store ? ` in ${store}` : ""}:
+${JSON.stringify({ brand: guess.brand, name: guess.name, category: guess.category, attributes: guess.attributes })}
+First work out what it is for and what makes it what it is: purpose, finish or effect, key features, materials or
+ingredients, size, and price tier. Then list up to 5 different products, new and currently sold by mainstream
+Singapore retailers (for example Sephora, Watsons, Guardian, Uniqlo, ZALORA, Challenger, brand stores), that match
+those properties as closely as possible. Prefer widely stocked products. Only include products with the same purpose and form; list fewer rather than a weak match. Do not include the same product.
+Answer with JSON only: {"candidates":[{"brand":"...","name":"exact product name as sold","reason":"one short sentence naming the shared properties"}]}`;
+    const text = await this.generate([{ text: prompt }], { responseMimeType: "application/json", temperature: 0.3 });
+    let json: unknown;
+    try {
+      json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    } catch {
+      throw new AppError(502, "invalid_model_output", "Gemini did not return JSON");
+    }
+    const r = Candidates.safeParse(json);
+    if (!r.success) throw new AppError(502, "invalid_model_output", "Gemini output did not match the similar-products shape");
+    return r.data.candidates;
   }
 
   async translate(text: string, from: string, to: string): Promise<string> {

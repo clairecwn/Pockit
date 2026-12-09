@@ -151,14 +151,47 @@ describe("CORS and errors", () => {
 });
 
 describe("price search with Serper", () => {
-  const shop = (price: string) => json({ shopping: [{ title: "Asics Gel Kayano 14", price, source: "Lazada Singapore", link: "https://shop.example/1" }] });
-  it("serves JP and SG prices from the shopping provider and survives Rakuten failing", async () => {
-    vi.stubGlobal("fetch", mockFetch({ "google.serper.dev/shopping": (_u, i) => (JSON.parse(String(i?.body)).gl === "jp" ? shop("¥21,000") : shop("S$229")), "openapi.rakuten.co.jp": () => json({}, 500) }));
-    const full = { SERPER_API_KEY: "S", RAKUTEN_APP_ID: "A", RAKUTEN_ACCESS_KEY: "K" };
-    expect(await (await app.request("/api/jp-prices?q=asics%20kayano", {}, full)).json()).toMatchObject([{ currency: "JPY", price: 21000 }]);
-    expect(await (await app.request("/api/sg-prices?q=asics%20kayano", {}, full)).json()).toMatchObject([{ currency: "SGD", price: 229 }]);
+  const listing = (title: string, price: string, source: string) => ({ title, price, source, link: "https://shop.example/1" });
+  it("serves JP prices from the shopping provider and survives Rakuten failing", async () => {
+    vi.stubGlobal("fetch", mockFetch({ "google.serper.dev/shopping": () => json({ shopping: [listing("Asics Gel Kayano 14", "¥21,000", "ABC-MART")] }), "openapi.rakuten.co.jp": () => json({}, 500) }));
+    const res = await app.request("/api/jp-prices?q=asics%20kayano", {}, { SERPER_API_KEY: "S", RAKUTEN_APP_ID: "A", RAKUTEN_ACCESS_KEY: "K" });
+    expect(await res.json()).toMatchObject([{ currency: "JPY", price: 21000 }]);
+  });
+  it("searches the same chain and category stores by name, keeps only their listings and puts the same store first", async () => {
+    const queries: string[] = [];
+    vi.stubGlobal("fetch", mockFetch({
+      "google.serper.dev/shopping": (_u, init) => {
+        const q = JSON.parse(String(init?.body)).q as string;
+        queries.push(q);
+        if (q.startsWith("Sephora Singapore")) return json({ shopping: [listing("Rare Beauty Soft Pinch Liquid Blush", "$45.00", "Sephora.sg"), listing("Rare Beauty Soft Pinch Liquid Blush", "$19.00", "eBay")] });
+        if (q.startsWith("Watsons Singapore")) return json({ shopping: [listing("Sephora decoy", "$1.00", "Sephora.sg")] });
+        return json({ shopping: [listing("Rare Beauty Soft Pinch Liquid Blush", "$43.00", "Shopee"), listing("Rare Beauty Soft Pinch Liquid Blush", "$20.00", "GoSupps Beauty")] });
+      },
+    }));
+    const res = await app.request("/api/sg-prices?q=Rare%20Beauty%20Soft%20Pinch%20Liquid%20Blush&brand=Rare%20Beauty&category=makeup&store=Sephora%20Ginza", {}, { SERPER_API_KEY: "S" });
+    const hits = (await res.json()) as { shop: string; price: number; sameStore: boolean; storeType: string | null }[];
+    expect(queries.some((q) => q.startsWith("Sephora Singapore"))).toBe(true);
+    expect(hits.map((h) => [h.shop, h.price, h.sameStore, h.storeType])).toEqual([["Sephora.sg", 45, true, "store"], ["Shopee", 43, false, "online"]]);
   });
   it("reports a missing key for SG prices", async () => {
     expect((await app.request("/api/sg-prices?q=x", {}, {})).status).toBe(503);
+  });
+});
+
+describe("POST /api/similar", () => {
+  const guess = { brand: "Hakuhodo", name: "J5523 cheek brush", category: "makeup", attributes: ["goat hair"], barcode: null, searchQuery: "Hakuhodo J5523", searchQueryJa: null, confidence: 0.9 };
+  it("keeps only candidates that a Singapore retailer actually lists", async () => {
+    vi.stubGlobal("fetch", mockFetch({
+      generateContent: () => json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ candidates: [
+        { brand: "Sephora Collection", name: "Pro Cheek Brush #45", reason: "Soft dense cheek brush" },
+        { brand: "Unlisted", name: "Ghost Brush", reason: "Not sold locally" },
+      ] }) }] } }] }),
+      "google.serper.dev/shopping": (_u, init) => {
+        const q = JSON.parse(String(init?.body)).q as string;
+        return q.includes("Sephora Collection") ? json({ shopping: [{ title: "Sephora Collection Pro Cheek Brush #45", price: "$38.00", source: "Sephora.sg", link: "https://sephora.example/1" }] }) : json({ shopping: [] });
+      },
+    }));
+    const res = await app.request("/api/similar", { method: "POST", body: JSON.stringify({ guess }), headers: { "content-type": "application/json" } }, { SERPER_API_KEY: "S", GEMINI_API_KEY: "G" });
+    expect(await res.json()).toMatchObject([{ brand: "Sephora Collection", hit: { shop: "Sephora.sg", price: 38, storeType: "store" } }]);
   });
 });

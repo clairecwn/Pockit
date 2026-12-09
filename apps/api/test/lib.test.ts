@@ -66,12 +66,15 @@ describe("buildSgLinks", () => {
 });
 
 describe("merchant filters", () => {
+  const h = (shop: string, title = "Canmake Cream Cheek 05") => ({ shop, title });
   it("keeps local Singapore retailers and drops resale and overseas sellers", () => {
-    for (const ok of ["Lazada Singapore", "Shopee", "ZALORA Singapore", "Watsons Singapore", "Onitsuka Tiger SG", "Gain City Best Electric", "iShopChangi"]) expect(isSgRetail(ok), ok).toBe(true);
-    for (const no of ["StockX", "eBay - tiger-japan", "desertcart.com.sa", "farfetch.com", "wafuu.com", "snkrdunk.com/en", "HKairport Shop"]) expect(isSgRetail(no), no).toBe(false);
+    for (const ok of ["Lazada Singapore", "Shopee", "ZALORA Singapore", "Watsons Singapore", "Sephora.sg", "Guardian Health & Beauty", "Onitsuka Tiger SG", "Gain City Best Electric", "iShopChangi"]) expect(isSgRetail(h(ok)), ok).toBe(true);
+    for (const no of ["StockX", "eBay - tiger-japan", "desertcart.com.sa", "farfetch.com", "wafuu.com", "snkrdunk.com/en", "HKairport Shop", "JapanesBeauty", "GoSupps Beauty"]) expect(isSgRetail(h(no)), no).toBe(false);
   });
-  it("keeps Japanese shops but not flea markets or auctions", () => {
-    for (const ok of ["コレクトストア - 正規取扱店", "ABC-MART", "Amazon.co.jp", "楽天市場"]) expect(isJpRetail(ok), ok).toBe(true);
-    for (const no of ["メルカリ", "Yahoo!オークション", "ラクマ", "セカンドストリート", "eBay"]) expect(isJpRetail(no), no).toBe(false);
+  it("keeps Japanese shops but not flea markets, auctions or used listings", () => {
+    for (const ok of ["コレクトストア - 正規取扱店", "ABC-MART", "Amazon.co.jp", "楽天市場"]) expect(isJpRetail(h(ok)), ok).toBe(true);
+    for (const no of ["メルカリ", "Yahoo!オークション", "ラクマ", "セカンドストリート", "eBay"]) expect(isJpRetail(h(no)), no).toBe(false);
+    expect(isJpRetail(h("ABC-MART", "【中古】アシックス ゲルカヤノ"))).toBe(false);
+    expect(isSgRetail(h("Shopee", "Pre-owned Sony WH-1000XM5"))).toBe(false);
   });
 });

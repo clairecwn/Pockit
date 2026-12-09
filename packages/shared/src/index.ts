@@ -31,8 +31,22 @@ export const PriceHit = z.object({
   url: z.string().url(),
   imageUrl: z.string().url().nullable(),
   matchTier: z.enum(["exact", "same-brand", "similar"]),
+  storeType: z.enum(["store", "online"]).nullable().default(null), // store: chain with physical shops in that country
+  sameStore: z.boolean().default(false), // same chain as the shop the user is standing in
 });
 export type PriceHit = z.infer<typeof PriceHit>;
+
+/** A different product that does the same job, with a real local listing. */
+export const SimilarItem = z.object({
+  brand: z.string(),
+  name: z.string(),
+  reason: z.string(), // why it is comparable: purpose, finish, materials, ingredients
+  hit: PriceHit,
+});
+export type SimilarItem = z.infer<typeof SimilarItem>;
+
+export const SimilarRequest = z.object({ guess: ProductGuess, store: z.string().max(80).optional() });
+export type SimilarRequest = z.infer<typeof SimilarRequest>;
 
 export const StoreLink = z.object({ store: z.string(), country: z.enum(["SG", "JP"]), url: z.string().url() });
 export type StoreLink = z.infer<typeof StoreLink>;
@@ -65,4 +79,4 @@ export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFr
   return { effectiveJpPrice, saving, verdict } as const;
 }
 
-export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;
+export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals" } as const;

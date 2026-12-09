@@ -1,18 +1,24 @@
 import type { PriceHit } from "@pockit/shared";
+import { retailerFor } from "../data/sg-retailers";
 
-// Resale, auction, flea-market and cross-border proxy sources: not a price a shopper can walk into a shop and pay.
-const RESALE =
-  /mercari|メルカリ|ラクマ|rakuma|ヤフオク|オークション|フリマ|auction|ebay|stockx|snkrdunk|スニダン|goat\b|grailed|depop|vestiaire|carousell|buyee|zenmarket|wafuu|desertcart|2nd ?street|セカンドストリート|ブランディア|brandear|komehyo|コメ兵|trefac|bookoff|ブックオフ|中古|used|pre-?owned|vintage|ヴィンテージ|refurbished/i;
+// Resale, auction, flea-market and cross-border proxy sellers, or a listing that says it is not new.
+const RESALE_SHOP =
+  /mercari|メルカリ|ラクマ|rakuma|ヤフオク|オークション|フリマ|auction|ebay|stockx|snkrdunk|スニダン|goat\b|grailed|depop|vestiaire|carousell|buyee|zenmarket|wafuu|desertcart|2nd ?street|セカンドストリート|ブランディア|brandear|komehyo|コメ兵|trefac|bookoff|ブックオフ|novelship|kream/i;
+const NOT_NEW_TITLE = /中古|used|pre-?owned|second ?hand|refurbished|再生品|vintage|ヴィンテージ|ジャンク|tester|テスター|sample/i;
 
-// Stores a Singapore shopper can actually walk into or order from locally.
-const SG_LOCAL =
-  /\b(singapore|sg)\b|\.sg\b|lazada|lazmall|shopee|zalora|watsons|guardian|sephora|courts|harvey norman|challenger|best denki|gain city|ishopchangi|changi|fairprice|ntuc|uniqlo|cotton on|charles & keith|pedro|decathlon|nike|adidas|puma|new balance|asics|onitsuka|salomon|apple|samsung|sony|robinsons|tangs|isetan|takashimaya|aeon|don don donki|donki|jd sports|foot locker|sports direct|love,? bonito|muji|ikea|kinokuniya|sasa|beautyfeel|innisfree|laneige|olive young|amazon\.sg|amazon singapore/i;
+const SG_MARKER = /\b(singapore|sg)\b|\.sg\b/i;
 
-/** Japan: keep every shop except resale and cross-border proxies. */
-export const isJpRetail = (shop: string): boolean => !RESALE.test(shop);
+export const isResale = (h: Pick<PriceHit, "shop" | "title">): boolean => RESALE_SHOP.test(h.shop) || NOT_NEW_TITLE.test(h.title);
 
-/** Singapore: keep only recognised local retailers, and never resale. */
-export const isSgRetail = (shop: string): boolean => SG_LOCAL.test(shop) && !RESALE.test(shop);
+/** Japan: keep new-condition retail listings. */
+export const isJpRetail = (h: Pick<PriceHit, "shop" | "title">): boolean => !isResale(h);
 
-export const keepRetail = (country: "jp" | "sg", hits: PriceHit[]): PriceHit[] =>
-  hits.filter((h) => (country === "sg" ? isSgRetail(h.shop) : isJpRetail(h.shop)));
+/** Singapore: keep new-condition listings from a known local retailer, or a seller that marks itself as Singapore. */
+export const isSgRetail = (h: Pick<PriceHit, "shop" | "title">): boolean =>
+  !isResale(h) && (retailerFor(h.shop) !== undefined || SG_MARKER.test(h.shop));
+
+/** Filter to retail listings and, for Singapore, tag whether the seller has physical shops. */
+export function keepRetail(country: "jp" | "sg", hits: PriceHit[]): PriceHit[] {
+  if (country === "jp") return hits.filter(isJpRetail);
+  return hits.filter(isSgRetail).map((h) => ({ ...h, storeType: retailerFor(h.shop)?.kind ?? null }));
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Category, type PriceHit, type ProductGuess, type StoreLink } from "@pockit/shared";
+import { Category, type PriceHit, type ProductGuess, type SimilarItem, type StoreLink } from "@pockit/shared";
 import { VerdictCard } from "../components/VerdictCard";
 import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
@@ -9,6 +9,8 @@ import { money, parseAmount, shortDate } from "../lib/format";
 import { useRate } from "../lib/use-rate";
 
 type Remote<T> = { state: "loading" } | { state: "ok"; data: T } | { state: "error"; message: string };
+
+const SOURCE_LABEL = (h: PriceHit) => (h.sameStore ? "Same store" : h.storeType === "store" ? "Has shops" : h.storeType === "online" ? "Online" : null);
 
 interface Props {
   initial: ProductGuess;
@@ -28,6 +30,9 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
   const [taxFree, setTaxFree] = useState(true);
   const [hits, setHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
   const [homeHits, setHomeHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
+  const [store, setStore] = useState("");
+  const [searchStore, setSearchStore] = useState("");
+  const [similar, setSimilar] = useState<Remote<SimilarItem[]> | null>(null);
   const [links, setLinks] = useState<Remote<StoreLink[]>>({ state: "loading" });
   const id = useRef(crypto.randomUUID());
   const { result: rate } = useRate();
@@ -42,14 +47,26 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
     api.jpPrices({ query: q, queryJa: searchGuess.searchQueryJa, brand: searchGuess.brand })
       .then((data) => live && setHits({ state: "ok", data: data.filter((h) => h.currency === "JPY") }))
       .catch((e) => live && setHits({ state: "error", message: describeError(e) }));
-    api.sgPrices({ query: q, brand: searchGuess.brand })
+    setSimilar(null);
+    api.sgPrices({ query: q, brand: searchGuess.brand, category: searchGuess.category, store: searchStore })
       .then((data) => live && setHomeHits({ state: "ok", data: data.filter((h) => h.currency === home) }))
       .catch((e) => live && setHomeHits({ state: "error", message: describeError(e) }));
     api.sgLinks({ query: q, category: searchGuess.category })
       .then((data) => live && setLinks({ state: "ok", data }))
       .catch((e) => live && setLinks({ state: "error", message: describeError(e) }));
     return () => { live = false; };
-  }, [api, searchGuess, online, home]);
+  }, [api, searchGuess, searchStore, online, home]);
+
+  const findSimilar = () => {
+    setSimilar({ state: "loading" });
+    api.similar({ guess: searchGuess, store: searchStore || undefined })
+      .then((data) => setSimilar({ state: "ok", data: data.filter((d) => d.hit.currency === home) }))
+      .catch((e) => setSimilar({ state: "error", message: describeError(e) }));
+  };
+  const noLocalMatch = homeHits.state === "ok" && !homeHits.data.some((h) => h.matchTier !== "similar");
+  useEffect(() => {
+    if (noLocalMatch && similar === null) findSimilar();
+  }, [noLocalMatch]);
 
   // Prefill a previously saved home price for the product as currently edited (same key "Remember this price" saves under).
   const guessKey = productKey(guess);
@@ -127,6 +144,11 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
       <section className="card stack" aria-label="Japan price">
         <h2>Japan</h2>
         <div className="field">
+          <label htmlFor="store">Shop you're in (optional)</label>
+          <input id="store" className="input" autoComplete="off" placeholder="e.g. Uniqlo, Don Quijote, Matsukiyo" value={store}
+            onChange={(e) => setStore(e.target.value)} onBlur={() => store.trim() !== searchStore && setSearchStore(store.trim())} />
+        </div>
+        <div className="field">
           <label htmlFor="yen">Price on the tag (yen, tax included)</label>
           <input id="yen" className="input big" inputMode="decimal" autoComplete="off" placeholder="¥0" value={yen}
             onChange={(e) => { setYen(e.target.value); setPickedHit(null); }} />
@@ -156,10 +178,22 @@ export function CompareScreen({ initial, notice, onDone }: Props) {
         </div>
         <ListingList remote={homeHits} empty={`No ${home} listings found. Check the store links below.`} render={(h) => (
           <button className="item" onClick={() => { setHomeText(String(h.price)); setSavedNote(null); }}>
-            <span><strong className="num">{money(h.price, h.currency)}</strong> <span className="chip">{TIER_LABEL[h.matchTier]}</span></span>
+            <span><strong className="num">{money(h.price, h.currency)}</strong> <span className="chip">{TIER_LABEL[h.matchTier]}</span>{SOURCE_LABEL(h) && <span className="chip">{SOURCE_LABEL(h)}</span>}</span>
             <span className="muted">{h.title} · {h.shop}</span>
           </button>
         )} />
+        <h3>Similar products in {home === "SGD" ? "Singapore" : "your country"}</h3>
+        {similar === null ? (
+          <button className="btn quiet" onClick={findSimilar}>Find similar products</button>
+        ) : (
+          <ListingList remote={similar} empty="No comparable products found at local shops." render={(s) => (
+            <button className="item" onClick={() => { setHomeText(String(s.hit.price)); setSavedNote(null); }}>
+              <span><strong className="num">{money(s.hit.price, s.hit.currency)}</strong>{SOURCE_LABEL(s.hit) && <span className="chip">{SOURCE_LABEL(s.hit)}</span>}</span>
+              <span>{s.brand} {s.name}</span>
+              <span className="muted">{s.reason} · {s.hit.shop}</span>
+            </button>
+          )} />
+        )}
         <ListingList remote={links} empty="No store links found." render={(l) => (
           <a href={l.url} target="_blank" rel="noopener noreferrer"><strong>{l.store}</strong><span className="muted">{l.country === "SG" ? "Singapore" : "Japan"} · opens in browser</span></a>
         )} />
