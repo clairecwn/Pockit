@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { Category, Deal, ENDPOINTS, IdentifyRequest, TranslateRequest, type ProductGuess } from "@pockit/shared";
+import { Category, Deal, ENDPOINTS, IdentifyRequest, TranslateRequest, type PriceHit, type ProductGuess } from "@pockit/shared";
 import { GeminiClient } from "./adapters/gemini";
 import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
+import { searchYahoo } from "./adapters/yahoo";
+import { sortHits } from "./lib/match";
 import { fetchRate } from "./adapters/frankfurter";
 import { translateMyMemory } from "./adapters/my-memory";
 import { rawDeals } from "./data/deals-source";
@@ -84,17 +86,24 @@ const JpQuery = z.object({
 
 app.get(ENDPOINTS.jpPrices, async (c) => {
   const { q, qJa, brand } = parseOrThrow(JpQuery, c.req.query());
-  const { RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER } = c.env ?? {};
-  if (!RAKUTEN_APP_ID || !RAKUTEN_ACCESS_KEY) {
-    throw new AppError(503, "rakuten_not_configured", "RAKUTEN_APP_ID and RAKUTEN_ACCESS_KEY are not set on the server");
-  }
+  const { YAHOO_APP_ID, RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER } = c.env ?? {};
   const keyword = qJa ?? q;
-  const hits = await cached(defaultStore(), `jp:${keyword}|${q}|${brand ?? ""}`, JP_TTL, () =>
-    searchRakuten(
-      { appId: RAKUTEN_APP_ID, accessKey: RAKUTEN_ACCESS_KEY, referer: RAKUTEN_REFERER },
-      { keyword, matchQueries: qJa ? [q, qJa] : [q], brand: brand ?? null },
-    ),
-  );
+  const opts = { keyword, matchQueries: qJa ? [q, qJa] : [q], brand: brand ?? null };
+  const sources: (() => Promise<PriceHit[]>)[] = [];
+  if (YAHOO_APP_ID) sources.push(() => searchYahoo(YAHOO_APP_ID, opts));
+  if (RAKUTEN_APP_ID && RAKUTEN_ACCESS_KEY) {
+    sources.push(() => searchRakuten({ appId: RAKUTEN_APP_ID, accessKey: RAKUTEN_ACCESS_KEY, referer: RAKUTEN_REFERER }, opts));
+  }
+  if (sources.length === 0) {
+    throw new AppError(503, "price_source_not_configured", "Set YAHOO_APP_ID or RAKUTEN_APP_ID and RAKUTEN_ACCESS_KEY on the server");
+  }
+  const hits = await cached(defaultStore(), `jp:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
+    const results = await Promise.allSettled(sources.map((run) => run()));
+    const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (ok.length === 0 && failed) throw failed.reason;
+    return sortHits(ok.flat());
+  });
   return c.json(hits);
 });
 

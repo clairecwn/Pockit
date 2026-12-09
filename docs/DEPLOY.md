@@ -11,6 +11,11 @@ You need Node 22 (`node -v`) and a terminal in the repo root, with `npm ci` alre
 2. Create an API key and copy it.
 3. Privacy: on the free tier Google may use your inputs and outputs to improve its products. Photos you scan are sent there. Do not photograph people, documents or anything private.
 
+**Yahoo! Shopping Japan (Japan prices, alternative to Rakuten)** (unverified)
+1. Get a free Yahoo! JAPAN ID (https://developer.yahoo.co.jp/start/), then register an app at https://e.developer.yahoo.co.jp/register. The issued Application ID is `YAHOO_APP_ID`.
+2. Not confirmed: whether the Yahoo! JAPAN ID signup works from Singapore (it may ask for a phone number). Apps that use the API must show a Yahoo credit (https://developer.yahoo.co.jp/attribution/).
+3. Set it with `npx wrangler secret put YAHOO_APP_ID` from `apps/api`. The API uses Yahoo, Rakuten or both, depending on which keys are set.
+
 **Rakuten (Japan prices)** (unverified)
 1. Go to https://webservice.rakuten.co.jp/ and register or log in with a Rakuten account.
 2. Register a new app. The current API (`openapi.rakuten.co.jp`) needs two values: **applicationId** (`RAKUTEN_APP_ID`) and **accessKey** (`RAKUTEN_ACCESS_KEY`).

@@ -1,5 +1,7 @@
 # Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
 GEMINI_API_KEY=
+# Japan prices: set YAHOO_APP_ID, or the two Rakuten values (either or both)
+YAHOO_APP_ID=
 RAKUTEN_APP_ID=
 RAKUTEN_ACCESS_KEY=
 # Optional: the website URL registered for your Rakuten app (sent as Referer)

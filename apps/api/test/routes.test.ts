@@ -149,3 +149,16 @@ describe("CORS and errors", () => {
     expect((await app.request("/nope", {}, env)).status).toBe(404);
   });
 });
+
+describe("GET /api/jp-prices with Yahoo", () => {
+  it("uses Yahoo alone when only its key is set, and survives one source failing", async () => {
+    const yahooItem = { name: "アシックス ゲルカヤノ 14", price: 21000, url: "https://store.shopping.yahoo.co.jp/s/1.html" };
+    vi.stubGlobal("fetch", mockFetch({ "shopping.yahooapis.jp": () => json({ hits: [yahooItem] }) }));
+    const only = await app.request("/api/jp-prices?q=asics", {}, { YAHOO_APP_ID: "Y" });
+    expect(await only.json()).toMatchObject([{ price: 21000, currency: "JPY" }]);
+
+    vi.stubGlobal("fetch", mockFetch({ "shopping.yahooapis.jp": () => json({ hits: [yahooItem] }), "openapi.rakuten.co.jp": () => json({}, 500) }));
+    const both = await app.request("/api/jp-prices?q=asics%20two", {}, { YAHOO_APP_ID: "Y", RAKUTEN_APP_ID: "A", RAKUTEN_ACCESS_KEY: "K" });
+    expect(both.status).toBe(200);
+  });
+});

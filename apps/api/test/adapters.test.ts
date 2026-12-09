@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { lookupBarcode } from "../src/adapters/open-facts";
 import { GeminiClient, GEMINI_MODEL } from "../src/adapters/gemini";
-import { matchTier, searchRakuten } from "../src/adapters/rakuten";
+import { searchRakuten } from "../src/adapters/rakuten";
+import { searchYahoo } from "../src/adapters/yahoo";
+import { matchTier } from "../src/lib/match";
 import { fetchRate } from "../src/adapters/frankfurter";
 import { translateMyMemory } from "../src/adapters/my-memory";
 import { json, mockFetch } from "./helpers";
@@ -100,5 +102,25 @@ describe("myMemory", () => {
     await expect(translateMyMemory("hi", "en", "ja", mockFetch({ mymemory: () => reply("MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS") }))).rejects.toMatchObject({ status: 502 });
     await expect(translateMyMemory("hi", "en", "ja", mockFetch({ mymemory: () => reply("") }))).rejects.toMatchObject({ status: 502 });
     await expect(translateMyMemory("a".repeat(501), "en", "ja", mockFetch({}))).rejects.toMatchObject({ status: 413 });
+  });
+});
+
+describe("yahoo", () => {
+  it("maps hits to JPY PriceHits and tiers them", async () => {
+    let url = "";
+    const f = mockFetch({
+      "shopping.yahooapis.jp": (u) => {
+        url = u;
+        return json({ hits: [
+          { name: "アシックス ゲルカヤノ 14 ホワイト", price: 21000, url: "https://store.shopping.yahoo.co.jp/s/1.html", seller: { name: "Shop" }, image: { medium: "https://img.example/a.jpg" } },
+          { name: "ケース", price: 500, url: "https://store.shopping.yahoo.co.jp/s/2.html" },
+          { bad: true },
+        ] });
+      },
+    });
+    const hits = await searchYahoo("APP", { keyword: "アシックス ゲルカヤノ 14", matchQueries: ["アシックス ゲルカヤノ 14"], brand: "アシックス" }, f);
+    expect(hits.map((h) => [h.matchTier, h.price, h.shop])).toEqual([["exact", 21000, "Shop"], ["similar", 500, "Yahoo! Shopping"]]);
+    expect(hits[0]?.imageUrl).toBe("https://img.example/a.jpg");
+    expect(url).toContain("appid=APP");
   });
 });
