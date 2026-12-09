@@ -7,6 +7,7 @@ import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
 import { searchShopping, type ShopCountry } from "./adapters/serper";
 import { sortHits } from "./lib/match";
+import { keepRetail } from "./lib/merchants";
 import { fetchRate } from "./adapters/frankfurter";
 import { translateMyMemory } from "./adapters/my-memory";
 import { rawDeals } from "./data/deals-source";
@@ -96,12 +97,12 @@ async function shoppingHits(c: { env?: Env }, country: ShopCountry, q: string, q
   if (sources.length === 0) {
     throw new AppError(503, "price_source_not_configured", "SERPER_API_KEY is not set on the server");
   }
-  return cached(defaultStore(), `${country}:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
+  return cached(defaultStore(), `v2:${country}:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
     const results = await Promise.allSettled(sources.map((run) => run()));
     const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (ok.length === 0 && failed) throw failed.reason;
-    return sortHits(ok.flat());
+    return sortHits(keepRetail(country, ok.flat()));
   });
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { cached, type CacheStore } from "../src/lib/cache";
 import { fetchJson } from "../src/lib/http";
+import { isJpRetail, isSgRetail } from "../src/lib/merchants";
 import { buildSgLinks } from "../src/lib/sg-links";
 import { AppError } from "../src/lib/errors";
 import { json } from "./helpers";
@@ -61,5 +62,16 @@ describe("buildSgLinks", () => {
   it("adds brand stores only for matching brands", () => {
     expect(buildSgLinks("Nike Pegasus 40", "shoes").map((l) => l.store)).toContain("Nike SG");
     expect(buildSgLinks("Asics Gel Kayano", "shoes").map((l) => l.store)).not.toContain("Nike SG");
+  });
+});
+
+describe("merchant filters", () => {
+  it("keeps local Singapore retailers and drops resale and overseas sellers", () => {
+    for (const ok of ["Lazada Singapore", "Shopee", "ZALORA Singapore", "Watsons Singapore", "Onitsuka Tiger SG", "Gain City Best Electric", "iShopChangi"]) expect(isSgRetail(ok), ok).toBe(true);
+    for (const no of ["StockX", "eBay - tiger-japan", "desertcart.com.sa", "farfetch.com", "wafuu.com", "snkrdunk.com/en", "HKairport Shop"]) expect(isSgRetail(no), no).toBe(false);
+  });
+  it("keeps Japanese shops but not flea markets or auctions", () => {
+    for (const ok of ["コレクトストア - 正規取扱店", "ABC-MART", "Amazon.co.jp", "楽天市場"]) expect(isJpRetail(ok), ok).toBe(true);
+    for (const no of ["メルカリ", "Yahoo!オークション", "ラクマ", "セカンドストリート", "eBay"]) expect(isJpRetail(no), no).toBe(false);
   });
 });
