@@ -60,7 +60,7 @@ export function createApi({ baseUrl, fetchImpl, timeoutMs = 12000 }: ApiOptions)
     productImage: (q: string) => request(ENDPOINTS.productImage, ProductImage, undefined, { q }),
     outlets: (q: { shop: string; country: "sg" | "jp"; lat?: number; lng?: number }) =>
       request(ENDPOINTS.outlets, z.array(Outlet), undefined, { shop: q.shop, country: q.country, lat: q.lat?.toString(), lng: q.lng?.toString() }),
-    buysCount: () => request(ENDPOINTS.buys, z.object({ count: z.number().int() })),
+    buys: () => request(ENDPOINTS.buys, z.object({ count: z.number().int(), items: z.array(BestBuy) })),
     buy: (i: number) => request(`${ENDPOINTS.buys}/${i}`, BestBuy.nullable()),
     nearby: (q: { lat: number; lng: number; category?: string; brand?: string | null }) =>
       request(ENDPOINTS.nearby, z.array(NearbyShop), undefined, { lat: String(q.lat), lng: String(q.lng), category: q.category, brand: q.brand ?? undefined }),

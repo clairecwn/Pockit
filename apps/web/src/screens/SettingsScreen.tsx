@@ -36,28 +36,26 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <div className="topbar">
-        <button className="icon-btn press" onClick={onClose} aria-label="Back">{Icon.back}</button>
-        <h1 className="title" style={{ flex: 1 }}>Settings</h1>
-      </div>
+      <header className="head"><button className="iconbtn" onClick={onClose} aria-label="Back">{Icon.back}</button></header>
+      <h1 className="title">Settings</h1>
       <div className="rows" style={{ marginTop: 14 }}>
         <div className="r">
           <label htmlFor="home">Home currency</label>
-          <select id="home" className="chip" value={settings.homeCurrency} onChange={(e) => update({ homeCurrency: e.target.value })}>
+          <select id="home" className="field-inline" value={settings.homeCurrency} onChange={(e) => update({ homeCurrency: e.target.value })}>
             {HOME_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </select>
         </div>
         <div className="r">
           <label htmlFor="tax">Tax back when tax-free<small>Japan's consumption tax is 10%. Rules change, so check at the till.</small></label>
-          <span className="chip" style={{ cursor: "text" }}><input id="tax" inputMode="decimal" value={pct} onChange={(e) => onPct(e.target.value)} style={{ width: 36, border: 0, background: "none", textAlign: "right" }} />%</span>
+          <span className="field-inline"><input id="tax" inputMode="decimal" value={pct} onChange={(e) => onPct(e.target.value)} style={{ width: 36, border: 0, background: "none", textAlign: "right" }} />%</span>
         </div>
         <div className="r">
-          <span>Use my location<small style={where && !where.ok ? { color: "var(--wait-ink)" } : undefined}>{where?.text ?? "Finds shops near you. Stays on this phone."}</small></span>
+          <span>Use my location<small style={where && !where.ok ? { color: "var(--red)" } : undefined}>{where?.text ?? "Finds shops and branches near you. Asked once; stays on this phone."}</small></span>
           <Toggle on={settings.useLocation} onChange={setLocation}><span className="sr">Use my location</span></Toggle>
         </div>
         <div className="r">
           <span>History<small>{count} {count === 1 ? "check" : "checks"} on this phone</small></span>
-          <button className="chip press" disabled={!count} onClick={doExport}>{msg ?? "Download"}</button>
+          <button className="textlink" disabled={!count} onClick={doExport}>{msg ?? "Download"}</button>
         </div>
       </div>
     </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { BestBuy } from "@pockit/shared";
 import { ProductPic } from "../components/ui";
 import { useApp } from "../lib/app-context";
+import { cachedBuys, loadBuys } from "../lib/buys";
 import { money } from "../lib/format";
 import { shortShop } from "../lib/shops";
 
@@ -10,26 +11,16 @@ const GROUPS: [string, string, string[]][] = [
   ["electronics", "Electronics", ["electronics"]], ["fashion", "Fashion", ["shoes", "clothing", "bags"]],
 ];
 
-/** Products clearly cheaper in Japan than at Singapore shops, biggest saving first. Each card loads on its own. */
+/** Products clearly cheaper in Japan than in Singapore shops, biggest saving first. One quick request; the last list shows instantly. */
 export function DealsScreen({ onOpen }: { onOpen: (b: BestBuy) => void }) {
   const { api, online } = useApp();
-  const [buys, setBuys] = useState<BestBuy[]>([]);
-  const [pending, setPending] = useState(0);
+  const [buys, setBuys] = useState<BestBuy[]>(cachedBuys);
+  const [state, setState] = useState<"loading" | "ok" | "error">(buys.length ? "ok" : "loading");
   const [group, setGroup] = useState("all");
 
   useEffect(() => {
     let live = true;
-    (async () => {
-      const { count } = await api.buysCount();
-      setPending(count);
-      // One at a time: the price search behind each card allows only a few requests a second.
-      for (let i = 0; i < count && live; i++) {
-        const b = await api.buy(i).catch(() => null);
-        if (!live) return;
-        setPending((n) => n - 1);
-        if (b) setBuys((xs) => [...xs, b].sort((x, y) => y.savingPct - x.savingPct));
-      }
-    })().catch(() => live && setPending(0));
+    loadBuys(api).then((b) => { if (live) { setBuys(b); setState("ok"); } }).catch(() => live && setState((s) => (s === "loading" ? "error" : s)));
     return () => { live = false; };
   }, [api, online]);
 
@@ -38,24 +29,29 @@ export function DealsScreen({ onOpen }: { onOpen: (b: BestBuy) => void }) {
 
   return (
     <>
-      <div className="topbar"><h1 className="title">Cheaper in Japan</h1></div>
-      <div className="chips" style={{ marginTop: 10 }}>
-        {GROUPS.map(([g, label]) => <button key={g} className="chip press" aria-pressed={group === g} onClick={() => setGroup(g)}>{label}</button>)}
+      <h1 className="title">Cheaper in Japan</h1>
+      <p className="lede">Checked against Singapore shops you can walk into</p>
+      <div className="seg" role="tablist">
+        {GROUPS.map(([g, label]) => <button key={g} role="tab" aria-selected={group === g} onClick={() => setGroup(g)}>{label}</button>)}
       </div>
-      <div className="buys">
+      <ol className="deals">
         {shown.map((b) => (
-          <button key={b.brand + b.name} className="buy press" onClick={() => onOpen(b)}>
-            <span className="pic"><ProductPic src={b.imageUrl} alt="" /></span>
-            <span className="save num">−{b.savingPct}%</span>
-            <span className="nm"><small>{b.brand}</small>{b.name}</span>
-            <span className="px num"><b>{money(b.jpYen, "JPY")}</b> vs {money(b.sgPrice, "SGD")} {shortShop(b.sgShop)}</span>
-          </button>
+          <li key={b.brand + b.name}>
+            <button onClick={() => onOpen(b)}>
+              <span className="pic"><ProductPic src={b.imageUrl} alt="" /></span>
+              <span className="t">
+                <small>{b.brand}</small>
+                <b>{b.name}</b>
+                <span className="px num">{money(b.jpYen, "JPY")} here · {money(b.sgPrice, "SGD")} at {shortShop(b.sgShop)}</span>
+              </span>
+              <span className="save num">{b.savingPct}%<small>less</small></span>
+            </button>
+          </li>
         ))}
-        {pending > 0 && [0, 1].map((i) => <div key={i} className="buy skeleton" style={{ height: 250 }} />)}
-      </div>
-      {pending === 0 && !shown.length && (
-        <div className="empty"><img src="/mascot/think.webp" alt="" /><p>Nothing clearly cheaper here right now.</p></div>
-      )}
+        {state === "loading" && [0, 1, 2, 3].map((i) => <li key={i} className="skeleton" style={{ height: 88, margin: "12px 0" }} />)}
+      </ol>
+      {state === "error" && !buys.length && <p className="empty-text">Couldn't load deals. Check your connection and open this tab again.</p>}
+      {state === "ok" && !shown.length && <p className="empty-text">Nothing in this group is clearly cheaper in Japan right now.</p>}
     </>
   );
 }

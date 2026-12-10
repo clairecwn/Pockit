@@ -1,42 +1,30 @@
-/* Pockit design tokens: warm neutrals, espresso ink, colour only where it carries meaning. */
+/* Pockit: paper and ink, like a Japanese price tag. One accent, hanko red, for the answer that matters. */
 :root {
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", system-ui, sans-serif;
-  --font-num: ui-rounded, "SF Pro Rounded", var(--font-display);
+  --font: "Figtree Variable", -apple-system, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", -apple-system, "Hiragino Sans", sans-serif;
 
-  --cream: #f5eee6; /* page */
-  --card: #fffbf6;
-  --sand: #ede3d7; /* raised, selected */
-  --latte: #d9c5af; /* placeholders, handles */
-  --esp: #2b231e; /* text, primary buttons */
-  --ink-2: #6f6155; /* secondary text, 5.6:1 on cream */
-  --line: rgb(43 35 30 / 0.08);
+  --paper: #f6f4f0;   /* page */
+  --white: #ffffff;   /* photos, sheets */
+  --ink: #141210;     /* text, primary buttons */
+  --ink-2: #3f3a35;   /* secondary text, still strong */
+  --ink-3: #6e675f;   /* meta only, 5:1 on paper */
+  --line: rgb(20 18 16 / 0.12);
+  --fill: rgb(20 18 16 / 0.05); /* pressed, selected */
+  --red: #b3202d;     /* hanko: cheaper in Japan, the scan lens */
+  --red-soft: rgb(179 32 45 / 0.08);
+  --focus: #1d4ed8;
 
-  --peach: #f6d9c6;
-  --peach-ink: #8a4a2a;
-  --good: #e2eedc; /* buy here */
-  --good-ink: #2f6b3b;
-  --wait: #f7e6c4; /* buy at home */
-  --wait-ink: #7d5610;
-  --close: #ece6f3; /* close call */
-  --close-ink: #5a4a78;
-  --warn: #f8e0d8;
-  --focus: #2f6fdb;
-
-  --shadow: 0 1px 2px rgb(70 45 25 / 0.05), 0 8px 24px rgb(70 45 25 / 0.08);
-  --shadow-lg: 0 2px 6px rgb(70 45 25 / 0.06), 0 18px 40px rgb(70 45 25 / 0.14);
-
-  --r-s: 14px;
-  --r-m: 22px;
-  --r-l: 28px;
-  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
-  --tap: 48px;
+  --r-s: 10px;
+  --r-m: 16px;
+  --tap: 44px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pad: 20px;
 
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
+  --tabbar: calc(64px + var(--safe-b));
 
   color-scheme: light;
 }

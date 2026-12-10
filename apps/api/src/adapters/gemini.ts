@@ -51,8 +51,11 @@ profile (object): purpose (what it is for), form (what kind of thing it is, e.g.
 finish (effect or surface, e.g. "dewy", "matte", "suede"), materials (array, e.g. "goat hair", "leather"),
 keyIngredients (array, up to 12, in label order, beauty and food only), claims (array, e.g. "12-hour wear",
 "fragrance-free"), priceTier (one of budget, mid, premium, luxury),
-tagPriceYen (number or null): the price on a shelf tag, sticker or sign in the image, in yen. When a tag shows both
-税込 (tax included) and 税抜 (before tax), use the 税込 amount. null when no price is legible; never estimate.
+tagPriceYen (number or null): the selling price in yen for THIS product, from any image: shelf label, price sticker,
+POP sign, receipt or screen. Look at every image, including small or blurry tags. If both 税込 (tax included) and 税抜/本体
+(before tax) are shown, use the 税込 amount. If only a before-tax price is shown, multiply it by 1.1 and round. Ignore
+unit prices (per 100g/ml), points (ポイント) and crossed-out prices; prefer the sale price. null only when no price is
+legible anywhere; never estimate.
 Read ingredients, materials and claims from the label or tag when they are visible in the image, including Japanese
 text (translate to English). Otherwise fill purpose, form, finish and priceTier from what the product is known to be,
 and leave materials, keyIngredients and claims empty rather than guessing.

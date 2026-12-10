@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CameraError, captureJpeg, imageFileToJpeg, openCamera, stopStream } from "../lib/camera";
+import { useEffect, useRef, useState } from "react";
+import { CameraError, captureJpeg, imageFileToJpeg, openCamera, parkCamera } from "../lib/camera";
 import { Icon } from "./icons";
 
 const MAX_SHOTS = 4;
@@ -9,69 +9,70 @@ interface Props {
   onDone?: (jpegBase64: string[]) => void;
   /** Single-shot mode (the translator): each photo is handed over at once. */
   onPhoto?: (jpegBase64: string, blob: Promise<Blob>) => void;
-  onBarcode?: (code: string) => void; // when set, barcodes are read from the same stream, no mode switch
+  /** Barcodes are read from the live picture; the frame at that moment comes along so a shelf tag in view is read too. */
+  onBarcode?: (code: string, frame: string | null) => void;
   onClose: () => void;
   onType?: () => void;
-  top?: ReactNode; // centre of the top bar, e.g. the rate chip
-  status?: ReactNode; // floating chip above the controls
+  status?: string | null; // only while something is happening
   busy?: boolean;
 }
 
 /**
- * Full-screen camera. Barcodes are read from the live picture on their own; the shutter collects up to four
- * photos of one product, sent together with the check button.
+ * Full-screen camera. Barcodes are read on their own; the shutter collects up to four photos of one product.
+ * The stream is shared between visits, so reopening is instant and the phone does not ask for permission again.
  */
-export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, top, status, busy }: Props) {
+export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status, busy }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<CameraError | null>(null);
-  const [ready, setReady] = useState(false);
+  const [shown, setShown] = useState(false); // hidden until frames arrive at their final size
   const [attempt, setAttempt] = useState(0);
-  const [shown, setShown] = useState(false); // hidden until a real frame arrives, so it never jumps size
   const [shots, setShots] = useState<string[]>([]);
   const onBarcodeRef = useRef(onBarcode);
   onBarcodeRef.current = onBarcode;
   const wantsBarcode = Boolean(onBarcode);
 
   useEffect(() => {
-    let stream: MediaStream | null = null;
     let stopScan: (() => void) | undefined;
     let cancelled = false;
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const v = videoRef.current!;
     setError(null);
-    setReady(false);
-    setShown(false);
+    // Reveal once the picture has stopped changing size: phones often send a first frame in another shape.
+    const onResize = () => { clearTimeout(settle); settle = setTimeout(() => !cancelled && setShown(true), 120); };
+    v.addEventListener("resize", onResize);
+    v.addEventListener("loadeddata", onResize);
     openCamera()
       .then(async (s) => {
-        if (cancelled) return stopStream(s);
-        stream = s;
-        const v = videoRef.current!;
+        if (cancelled) return;
         v.srcObject = s;
-        const reveal = () => !cancelled && setShown(true);
-        const rvfc = (v as { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
-        if (rvfc) rvfc.call(v, () => setTimeout(reveal, 80));
-        else v.addEventListener("playing", () => setTimeout(reveal, 150), { once: true });
         await v.play().catch(() => undefined);
-        setReady(true);
+        if (v.videoWidth) onResize();
         if (!wantsBarcode) return;
-        const { createBarcodeScanner } = await import("../lib/barcode"); // loaded after the first frame so the camera opens fast
-        if (!cancelled) stopScan = createBarcodeScanner().start(v, (c) => onBarcodeRef.current?.(c));
+        const { createBarcodeScanner } = await import("../lib/barcode");
+        if (!cancelled) stopScan = createBarcodeScanner().start(v, (c) => {
+          const frame = v.videoWidth ? captureJpeg(v).base64 : null;
+          onBarcodeRef.current?.(c, frame);
+        });
       })
       .catch((e) => !cancelled && setError(e instanceof CameraError ? e : new CameraError("failed", "The camera could not start.")));
-    const onHide = () => document.hidden && stopStream(stream);
-    document.addEventListener("visibilitychange", onHide);
     return () => {
       cancelled = true;
-      document.removeEventListener("visibilitychange", onHide);
+      clearTimeout(settle);
+      v.removeEventListener("resize", onResize);
+      v.removeEventListener("loadeddata", onResize);
       stopScan?.();
-      stopStream(stream);
+      v.srcObject = null;
+      parkCamera();
     };
   }, [attempt, wantsBarcode]);
 
   const add = (b64: string) => setShots((s) => (s.length < MAX_SHOTS ? [...s, b64] : s));
   const shoot = () => {
-    if (!videoRef.current || busy || shots.length >= MAX_SHOTS) return;
+    const v = videoRef.current;
+    if (!v?.videoWidth || busy || shots.length >= MAX_SHOTS) return;
     navigator.vibrate?.(10);
-    const shot = captureJpeg(videoRef.current);
+    const shot = captureJpeg(v);
     if (onPhoto) onPhoto(shot.base64, shot.blob);
     else add(shot.base64);
   };
@@ -82,43 +83,41 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, top, s
       add(shot.base64);
     }
   };
-  const hint = busy ? status : shots.length === 0 ? status : shots.length < MAX_SHOTS ? "Add the back or the price tag, or tap ✓" : "Tap ✓ to compare";
+  const hint = busy ? status : !onPhoto && shots.length === 1 ? "Add the price tag if it's not in view" : status;
 
   return (
     <div className="cam" role="region" aria-label="Camera">
       <video ref={videoRef} playsInline muted autoPlay aria-hidden className={shown ? "on" : undefined} />
       {error && (
         <div className="blocked">
-          <img src="/mascot/think.webp" alt="" />
           <strong>{error.kind === "denied" ? "Camera is blocked" : "Camera unavailable"}</strong>
-          <p className="muted">{error.message}</p>
+          <p>{error.message}</p>
           {error.kind !== "unsupported" && <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}
           {onType && <button className="btn primary" onClick={onType}>Type it instead</button>}
         </div>
       )}
-      {!error && <div className="brackets" aria-hidden><i /><i /><i /><i /></div>}
       <div className="bar">
-        <button className="round glass" onClick={onClose} aria-label="Close camera">{Icon.close}</button>
-        {top}
-        <span style={{ width: 46 }} />
+        <button className="round" onClick={onClose} aria-label="Close camera">{Icon.close}</button>
+        {shots.length > 0 && !busy && (
+          <button className="done" onClick={() => onDone?.(shots)}>Done</button>
+        )}
       </div>
-      {hint && <div className="status glass" role="status">{hint}</div>}
-      {shots.length > 0 && (
-        <div className="tray" aria-label={`${shots.length} photos`}>
-          {shots.map((b, i) => (
-            <button key={i} className="shot" onClick={() => setShots((s) => s.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`}>
-              <img src={`data:image/jpeg;base64,${b}`} alt="" />
-            </button>
-          ))}
-        </div>
-      )}
+      {hint && <p className="hint" role="status">{hint}</p>}
       {!error && (
         <div className="controls">
-          <button className="round glass" onClick={() => fileRef.current?.click()} aria-label="Choose a photo">{Icon.gallery}</button>
-          <button className="shutter" disabled={!ready || busy} onClick={shoot} aria-label="Take photo"><i /></button>
-          {shots.length > 0
-            ? <button className="round go" onClick={() => onDone?.(shots)} disabled={busy} aria-label={`Compare with ${shots.length} photos`}>{Icon.check}</button>
-            : onType ? <button className="round glass" onClick={onType} aria-label="Type or say it">{Icon.type}</button> : <span style={{ width: 54 }} />}
+          <div className="tray">
+            {shots.length === 0
+              ? <button className="round" onClick={() => fileRef.current?.click()} aria-label="Choose photos">{Icon.gallery}</button>
+              : shots.map((b, i) => (
+                <button key={i} className="shot" onClick={() => setShots((s) => s.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`}>
+                  <img src={`data:image/jpeg;base64,${b}`} alt="" />
+                </button>
+              ))}
+          </div>
+          <button className="shutter" disabled={!shown || busy} onClick={shoot} aria-label="Take photo"><i /></button>
+          <div className="tray end">
+            {onType && shots.length === 0 && <button className="round" onClick={onType} aria-label="Type or say it">{Icon.type}</button>}
+          </div>
         </div>
       )}
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => void pick(e.target.files)} />

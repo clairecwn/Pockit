@@ -41,8 +41,28 @@ async function areaName(lat: number, lng: number, f: typeof fetch): Promise<stri
   return `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
 }
 
-/** Ask the browser for the current position. Only call this after the user turned location on. */
-export async function locate(geo: Geolocation | undefined = globalThis.navigator?.geolocation, f: typeof fetch = fetch): Promise<Place> {
+const PLACE_KEY = "pockit.place";
+const PLACE_MAX_AGE = 15 * 60_000; // phones ask again for every request, so a recent fix is reused instead
+
+function recentPlace(): Place | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PLACE_KEY) ?? "null") as { at: number; place: Place } | null;
+    return v && Date.now() - v.at < PLACE_MAX_AGE ? v.place : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ask the browser for the current position, reusing one from the last 15 minutes. Only call after the user turned location on. */
+export async function locate(geo: Geolocation | undefined = globalThis.navigator?.geolocation, f: typeof fetch = fetch, fresh = false): Promise<Place> {
+  const recent = fresh ? null : recentPlace();
+  if (recent) return recent;
+  const place = await locateNow(geo, f);
+  try { localStorage.setItem(PLACE_KEY, JSON.stringify({ at: Date.now(), place })); } catch { /* private mode */ }
+  return place;
+}
+
+async function locateNow(geo: Geolocation | undefined, f: typeof fetch): Promise<Place> {
   if (!geo) throw new LocationError("unsupported", "This browser cannot share location.");
   let pos: GeolocationPosition;
   try {

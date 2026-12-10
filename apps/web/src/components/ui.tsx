@@ -2,18 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { shopLogoUrl, shortShop } from "../lib/shops";
 import { Icon } from "./icons";
 
-/** Shop's real logo when we know its site, otherwise its initial. Google answers unknown sites with a 16 px globe. */
-export function ShopLogo({ shop, website, size }: { shop: string; website?: string | null; size?: number }) {
+/** Shop's own icon as it is, no tile around it; the name in type when we don't know the site. Google answers unknown sites with a 16 px globe. */
+export function ShopLogo({ shop, website, size = 28 }: { shop: string; website?: string | null; size?: number }) {
   const url = shopLogoUrl(shop, website);
   const [failed, setFailed] = useState(false);
-  const style = size ? { width: size, height: size, borderRadius: size / 3.2 } : undefined;
-  return (
-    <span className="logo-dot" aria-hidden style={style}>
-      {url && !failed
-        ? <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} onLoad={(e) => e.currentTarget.naturalWidth < 32 && setFailed(true)} />
-        : shortShop(shop).slice(0, 1).toUpperCase()}
-    </span>
-  );
+  if (!url || failed) return <span className="logo mono" aria-hidden style={{ width: size, height: size, fontSize: size * 0.5 }}>{shortShop(shop).slice(0, 1).toUpperCase()}</span>;
+  return <img className="logo" src={url} alt="" aria-hidden width={size} height={size} loading="lazy" onError={() => setFailed(true)} onLoad={(e) => e.currentTarget.naturalWidth < 32 && setFailed(true)} />;
 }
 
 /** Product photo shown whole on white. Tries each source in turn (some shops block embedding), then the mascot. */

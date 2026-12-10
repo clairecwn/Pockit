@@ -1,41 +1,38 @@
 import { useEffect, useState } from "react";
 import type { ScanLog } from "@pockit/shared";
-import { RateChip } from "../components/Converter";
 import { Icon } from "../components/icons";
 import { ProductPic } from "../components/ui";
-import { useApp } from "../lib/app-context";
-import { listScans } from "../lib/db";
+import { deleteScan, listScans } from "../lib/db";
 import { money, shortDate } from "../lib/format";
 
 const nameOf = (s: ScanLog) => {
   const g = s.userCorrectedGuess ?? s.guess;
-  return [g.brand, g.name].filter(Boolean).join(" ");
+  return [g.brand, g.name].filter(Boolean).join(" ") || "Unnamed item";
 };
 
-function VerdictPill({ s, home }: { s: ScanLog; home: string }) {
-  if (s.verdict === "buy-in-japan") return <span className="pill good">Buy here</span>;
-  if (s.verdict === "buy-at-home") return <span className="pill wait">Buy at home</span>;
-  if (s.verdict === "close") return <span className="pill close">Same price</span>;
-  return s.jpPriceJpy == null ? <span className="pill soft">No price</span> : <span className="pill soft">{home} price?</span>;
-}
+const VERDICT: Record<string, string> = { "buy-in-japan": "Cheaper in Japan", "buy-at-home": "Cheaper in Singapore", close: "About the same" };
 
 function useScans(version: number) {
   const [scans, setScans] = useState<ScanLog[] | null>(null);
-  useEffect(() => { listScans().then(setScans).catch(() => setScans([])); }, [version]);
-  return scans;
+  const reload = () => listScans().then(setScans).catch(() => setScans([]));
+  useEffect(() => { void reload(); }, [version]);
+  return { scans, reload };
 }
 
-export function ProductCard({ s, onOpen }: { s: ScanLog; onOpen: (s: ScanLog) => void }) {
-  const { settings } = useApp();
+/** One line per check: photo, name, the verdict in words, the price. Optional delete. */
+function ScanRow({ s, onOpen, onDelete }: { s: ScanLog; onOpen: (s: ScanLog) => void; onDelete?: (s: ScanLog) => void }) {
   return (
-    <button className="pcard press" onClick={() => onOpen(s)}>
-      <span className="pic"><ProductPic src={s.imageUrl} alt="" /><VerdictPill s={s} home={settings.homeCurrency} /></span>
-      <b>{nameOf(s)}</b>
-      <span className="meta num">
-        <span>{s.jpPriceJpy != null ? money(s.jpPriceJpy, "JPY") : "–"}</span>
-        <span>{s.homePrice != null ? money(s.homePrice, settings.homeCurrency) : ""}</span>
-      </span>
-    </button>
+    <li className="scanrow">
+      <button className="main" onClick={() => onOpen(s)}>
+        <span className="thumb"><ProductPic src={s.imageUrl} /></span>
+        <span className="t">
+          <b>{nameOf(s)}</b>
+          <small className={s.verdict === "buy-in-japan" ? "yes" : undefined}>{VERDICT[s.verdict] ?? (s.jpPriceJpy == null ? "No price yet" : "Needs a Singapore price")}</small>
+        </span>
+        <span className="pr num">{s.jpPriceJpy != null ? money(s.jpPriceJpy, "JPY") : ""}</span>
+      </button>
+      {onDelete && <button className="del" onClick={() => onDelete(s)} aria-label={`Delete ${nameOf(s)}`}>{Icon.trash}</button>}
+    </li>
   );
 }
 
@@ -44,100 +41,75 @@ interface HomeProps {
   onScan: () => void;
   onType: (voice: boolean) => void;
   onOpen: (s: ScanLog) => void;
-  onRate: () => void;
   onSettings: () => void;
   onHistory: () => void;
 }
 
-export function HomeScreen({ version, onScan, onType, onOpen, onRate, onSettings, onHistory }: HomeProps) {
-  const scans = useScans(version);
+export function HomeScreen({ version, onScan, onType, onOpen, onSettings, onHistory }: HomeProps) {
+  const { scans, reload } = useScans(version);
+  const [view, setView] = useState<"recent" | "saved">("recent");
+  const [editing, setEditing] = useState(false);
+  const list = (scans ?? []).filter((s) => view === "recent" || s.liked);
+  const remove = async (s: ScanLog) => { await deleteScan(s.id).catch(() => undefined); await reload(); };
   return (
     <>
-      <div className="topbar">
-        <span className="logo">pockit</span>
-        <div style={{ display: "flex", gap: 8 }}>
-          <RateChip className="chip" onClick={onRate} />
-          <button className="icon-btn press" onClick={onSettings} aria-label="Settings">{Icon.gear}</button>
-        </div>
+      <header className="head">
+        <span className="wordmark">pockit</span>
+        <button className="iconbtn" onClick={onSettings} aria-label="Settings">{Icon.gear}</button>
+      </header>
+      <h1 className="hero-q">Is it cheaper here,<br />or back home?</h1>
+      <div className="ask">
+        <button className="primary" onClick={onScan}>{Icon.camera}Scan a product</button>
+        <button className="q" onClick={() => onType(false)}>{Icon.search}<span>Search by name</span></button>
+        <button className="mic" onClick={() => onType(true)} aria-label="Say it">{Icon.mic}</button>
       </div>
-      <div className="hero">
-        <h1>Cheaper here or at home?</h1>
-        <img src="/mascot/wave.webp" alt="" />
-        <button className="btn primary press" onClick={onScan}>{Icon.scan}Scan a product</button>
-      </div>
-      <div className="askbar">
-        <button className="q press" onClick={() => onType(false)}>{Icon.search}<span>Search a product</span></button>
-        <button className="mic press" onClick={() => onType(true)} aria-label="Say it">{Icon.mic}</button>
-      </div>
-      {scans && scans.length > 0 && (
-        <>
-          <div className="section"><h2>Recent</h2><button onClick={onHistory}>See all</button></div>
-          <div className="rail">{scans.slice(0, 8).map((s) => <ProductCard key={s.id} s={s} onOpen={onOpen} />)}</div>
-        </>
-      )}
-    </>
-  );
-}
 
-export function WishlistScreen({ version, onOpen, onScan }: { version: number; onOpen: (s: ScanLog) => void; onScan: () => void }) {
-  const scans = useScans(version);
-  const [filter, setFilter] = useState<"all" | "buy-in-japan" | "buy-at-home">("all");
-  const liked = (scans ?? []).filter((s) => s.liked);
-  const shown = liked.filter((s) => filter === "all" || s.verdict === filter);
-  const count = (v: string) => liked.filter((s) => s.verdict === v).length;
-  return (
-    <>
-      <div className="topbar"><h1 className="title">Wishlist</h1></div>
-      {liked.length > 0 && (
-        <div className="chips" style={{ marginTop: 12 }}>
-          <button className="chip press" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All<span className="n">{liked.length}</span></button>
-          <button className="chip press" aria-pressed={filter === "buy-in-japan"} onClick={() => setFilter("buy-in-japan")}>Buy here<span className="n">{count("buy-in-japan")}</span></button>
-          <button className="chip press" aria-pressed={filter === "buy-at-home"} onClick={() => setFilter("buy-at-home")}>Buy at home<span className="n">{count("buy-at-home")}</span></button>
-        </div>
+      {scans && scans.length > 0 && (
+        <section>
+          <div className="listhead">
+            <div className="seg" role="tablist">
+              <button role="tab" aria-selected={view === "recent"} onClick={() => setView("recent")}>Recent</button>
+              <button role="tab" aria-selected={view === "saved"} onClick={() => setView("saved")}>Saved</button>
+            </div>
+            {view === "recent" && <button className="textlink" onClick={() => setEditing((e) => !e)}>{editing ? "Done" : "Edit"}</button>}
+          </div>
+          <ul className="scanlist">
+            {list.slice(0, 12).map((s) => <ScanRow key={s.id} s={s} onOpen={onOpen} onDelete={editing && view === "recent" ? (x) => void remove(x) : undefined} />)}
+          </ul>
+          {view === "saved" && !list.length && <p className="empty-text">Tap the heart on a result to save it here.</p>}
+          {view === "recent" && scans.length > 12 && <button className="textlink" onClick={onHistory}>See all {scans.length}</button>}
+        </section>
       )}
-      {scans && !liked.length && (
-        <div className="empty" style={{ marginTop: 40 }}>
-          <img src="/mascot/think.webp" alt="" />
-          <strong>Nothing hearted yet</strong>
-          <p>Tap the heart on any result to keep it here.</p>
-          <button className="btn primary" style={{ marginTop: 10 }} onClick={onScan}>{Icon.scan}Scan a product</button>
-        </div>
-      )}
-      <div className="grid2" style={{ marginTop: 14 }}>{shown.map((s) => <ProductCard key={s.id} s={s} onOpen={onOpen} />)}</div>
     </>
   );
 }
 
 export function HistoryScreen({ version, onOpen, onClose }: { version: number; onOpen: (s: ScanLog) => void; onClose: () => void }) {
-  const { settings } = useApp();
-  const scans = useScans(version) ?? [];
-  // Group by day, newest first.
+  const { scans, reload } = useScans(version);
   const days = new Map<string, ScanLog[]>();
-  for (const s of scans) {
+  for (const s of scans ?? []) {
     const d = shortDate(s.at);
     days.set(d, [...(days.get(d) ?? []), s]);
   }
+  const clear = async () => {
+    if (!confirm("Delete every check on this phone?")) return;
+    for (const s of scans ?? []) await deleteScan(s.id).catch(() => undefined);
+    await reload();
+  };
   return (
     <>
-      <div className="topbar">
-        <button className="icon-btn press" onClick={onClose} aria-label="Back">{Icon.back}</button>
-        <h1 className="title" style={{ flex: 1 }}>History</h1>
-      </div>
+      <header className="head">
+        <button className="iconbtn" onClick={onClose} aria-label="Back">{Icon.back}</button>
+        {!!scans?.length && <button className="textlink danger" onClick={() => void clear()}>Delete all</button>}
+      </header>
+      <h1 className="title">History</h1>
       {[...days].map(([day, list]) => (
-        <div key={day}>
-          <div className="section"><h2 style={{ fontSize: 15, color: "var(--ink-2)" }}>{day}{list[0]?.place ? ` · ${list[0].place.area}` : ""}</h2></div>
-          <div className="card" style={{ padding: "4px 12px" }}>
-            {list.map((s) => (
-              <button key={s.id} className="hrow" onClick={() => onOpen(s)}>
-                <span className="thumb"><ProductPic src={s.imageUrl} /></span>
-                <span className="t"><b>{nameOf(s)}</b><small className="num">{[s.jpPriceJpy != null ? money(s.jpPriceJpy, "JPY") : null, s.store].filter(Boolean).join(" · ") || "No price"}</small></span>
-                <VerdictPill s={s} home={settings.homeCurrency} />
-              </button>
-            ))}
-          </div>
-        </div>
+        <section key={day}>
+          <h2 className="label">{day}{list[0]?.place ? ` · ${list[0].place.area}` : ""}</h2>
+          <ul className="scanlist">{list.map((s) => <ScanRow key={s.id} s={s} onOpen={onOpen} onDelete={(x) => void deleteScan(x.id).then(reload)} />)}</ul>
+        </section>
       ))}
-      {!scans.length && <div className="empty"><img src="/mascot/think.webp" alt="" /><p>Your checks will show up here.</p></div>}
+      {scans && !scans.length && <p className="empty-text">Your checks will show up here.</p>}
     </>
   );
 }

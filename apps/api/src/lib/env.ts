@@ -5,4 +5,5 @@ export interface Env {
   RAKUTEN_ACCESS_KEY?: string;
   RAKUTEN_REFERER?: string;
   ALLOWED_ORIGIN?: string;
+  BUYS?: KVNamespace;
 }

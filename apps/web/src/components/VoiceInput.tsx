@@ -29,7 +29,7 @@ export function VoiceInput({ lang, onText, compact, autoStart, label = "Speak" }
   return (
     <>
       {compact ? (
-        <button type="button" className="icon-btn press" style={listening ? { background: "var(--esp)", color: "var(--card)" } : { boxShadow: "none", background: "var(--card)" }}
+        <button type="button" className="icon-btn press" style={listening ? { background: "var(--ink)", color: "var(--paper)" } : undefined}
           onClick={toggle} aria-pressed={listening} aria-label={listening ? "Stop listening" : "Speak"}>{Icon.mic}</button>
       ) : (
         <button type="button" className={`btn${listening ? " primary" : ""} press`} onClick={toggle} aria-pressed={listening} disabled={error === "unsupported"}>

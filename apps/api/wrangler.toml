@@ -8,3 +8,12 @@ ALLOWED_ORIGIN = "*"
 
 # Secrets (set with `wrangler secret put <NAME>`, see README):
 #   GEMINI_API_KEY, RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER (optional)
+
+# Deals ("Cheaper in Japan") are worked out in the background and kept here, so the page opens instantly anywhere.
+[[kv_namespaces]]
+binding = "BUYS"
+id = "c3398958d74142ba88fb53ef222d1a58"
+
+# Every 10 minutes, refresh a few deals (the free plan allows 50 outbound calls per run).
+[triggers]
+crons = ["*/10 * * * *"]

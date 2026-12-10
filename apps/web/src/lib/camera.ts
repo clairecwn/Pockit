@@ -6,16 +6,46 @@ export class CameraError extends Error {
   }
 }
 
+// One stream for the whole visit. Reopening the camera reuses it, so the phone does not ask again
+// and the picture appears at once. It is let go after a minute unused, or when the app is hidden.
+let live: MediaStream | null = null;
+let idle: ReturnType<typeof setTimeout> | undefined;
+const IDLE_MS = 60_000;
+
+function alive(s: MediaStream | null): s is MediaStream {
+  return !!s && s.getVideoTracks().some((t) => t.readyState === "live");
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseCamera(); });
+}
+
 export async function openCamera(): Promise<MediaStream> {
+  clearTimeout(idle);
+  if (alive(live)) return live;
   if (!navigator.mediaDevices?.getUserMedia) throw new CameraError("unsupported", "This browser cannot open the camera.");
   try {
-    return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    // Portrait-shaped request, so the first frame already has the screen's shape and nothing resizes.
+    live = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: false });
+    return live;
   } catch (e) {
     const name = e instanceof DOMException ? e.name : "";
-    if (name === "NotAllowedError" || name === "SecurityError") throw new CameraError("denied", "Camera access is blocked. Allow it in Settings > Safari > Camera, or use the text and voice options.");
+    if (name === "NotAllowedError" || name === "SecurityError") throw new CameraError("denied", "Camera access is blocked. On iPhone: Settings > Safari > Camera > Allow. Or type the product instead.");
     if (name === "NotFoundError" || name === "OverconstrainedError") throw new CameraError("no-camera", "No camera found on this device.");
     throw new CameraError("failed", "The camera could not start.");
   }
+}
+
+/** The camera screen closed: keep the stream for a minute in case it opens again. */
+export function parkCamera(): void {
+  clearTimeout(idle);
+  idle = setTimeout(releaseCamera, IDLE_MS);
+}
+
+export function releaseCamera(): void {
+  clearTimeout(idle);
+  stopStream(live);
+  live = null;
 }
 
 export function stopStream(stream: MediaStream | null): void {

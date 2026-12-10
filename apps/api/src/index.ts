@@ -68,8 +68,9 @@ app.post(ENDPOINTS.identify, async (c) => {
       if (!ai) return c.json(found);
       // Ask Gemini for the Japanese query and a better category; keep the database record if that fails.
       try {
-        const enriched = await ai.identify({ text: `${found.searchQuery} (${found.category})` });
-        return c.json<ProductGuess>({ ...found, searchQueryJa: enriched.searchQueryJa, confidence: found.confidence });
+        // The camera frame sent with the barcode often shows the shelf tag, so the price is read in the same call.
+        const enriched = await ai.identify({ text: `${found.searchQuery} (${found.category})`, images });
+        return c.json<ProductGuess>({ ...found, searchQueryJa: enriched.searchQueryJa, tagPriceYen: enriched.tagPriceYen, confidence: found.confidence });
       } catch {
         return c.json(found);
       }
@@ -235,11 +236,12 @@ app.get(ENDPOINTS.productImage, async (c) => {
 const BUYS_TTL = 7 * 86_400; // prices of these staples move slowly, and each refresh costs about 7 searches
 /** Listed only when Japan's tag price is at least this much below the best Singapore price. */
 const MIN_SAVING = 0.12;
+const MARKETPLACE = /shopee|lazada|qoo10|amazon|carousell|ebay|aliexpress|temu|zalora market|yesstyle|stylevana/i;
 
 async function bestBuy(c: { env?: Env }, cand: (typeof BUY_CANDIDATES)[number], rate: number): Promise<BestBuy | null> {
   const key = serperKey(c.env);
   const q = `${cand.brand} ${cand.name}`;
-  return cached(defaultStore(), `v5:buy:${q}`, BUYS_TTL, async () => {
+  return cached(defaultStore(), `v6:buy:${q}`, BUYS_TTL, async () => {
     const [jp, sg, img] = await Promise.all([
       // A failed search throws, so it is retried next time instead of being cached as "not a deal".
       jpHits(c, q, cand.ja, cand.brand),
@@ -247,8 +249,8 @@ async function bestBuy(c: { env?: Env }, cand: (typeof BUY_CANDIDATES)[number], 
       findProductImage(key, q).catch(() => null),
     ]);
     const jpExact = jp.filter((h) => h.matchTier === "exact" && h.price >= (cand.minYen ?? 0)).map((h) => h.price).sort((a, b) => a - b);
-    // Compared with shops you can walk into in Singapore: marketplace resellers mark Japanese goods up.
-    const sgExact = sg.filter((h) => h.matchTier === "exact" && h.storeType === "store" && h.price >= (cand.minSgd ?? 0)).sort((a, b) => a.price - b.price);
+    // Compared with real retailers in Singapore (shops and their own sites); marketplace resellers mark Japanese goods up.
+    const sgExact = sg.filter((h) => h.matchTier === "exact" && !MARKETPLACE.test(h.shop) && h.price >= (cand.minSgd ?? 0)).sort((a, b) => a.price - b.price);
     if (!jpExact.length || !sgExact.length) return null;
     const jpYen = jpExact[Math.floor(jpExact.length / 2)]!; // the typical price, not a one-off listing
     const sgBest = sgExact[0]!;
@@ -260,8 +262,6 @@ async function bestBuy(c: { env?: Env }, cand: (typeof BUY_CANDIDATES)[number], 
 }
 
 // One product per request: the free Workers plan allows 50 outbound calls per request, and each product needs about 8.
-app.get(ENDPOINTS.buys, (c) => c.json({ count: BUY_CANDIDATES.length }));
-
 app.get(`${ENDPOINTS.buys}/:i`, async (c) => {
   const i = Number(c.req.param("i"));
   const cand = Number.isInteger(i) ? BUY_CANDIDATES[i] : undefined;
@@ -270,4 +270,40 @@ app.get(`${ENDPOINTS.buys}/:i`, async (c) => {
   return c.json(await bestBuy(c, cand, fx.rate));
 });
 
-export default app;
+// Each product is stored under its own key, so overlapping refreshes never overwrite each other.
+const buyKey = (i: number) => `buy:v1:${i}`;
+const NEXT_KEY = "buys:next";
+
+/** Everything found so far, biggest saving first. Filled by the scheduled refresh, so this is fast. */
+app.get(ENDPOINTS.buys, async (c) => {
+  const kv = c.env.BUYS;
+  const all = kv ? await Promise.all(BUY_CANDIDATES.map((_, i) => kv.get<BestBuy | null>(buyKey(i), "json").catch(() => null))) : [];
+  const items = all.filter((b): b is BestBuy => !!b).sort((a, b) => b.savingPct - a.savingPct);
+  c.header("Cache-Control", "public, max-age=300");
+  return c.json({ count: BUY_CANDIDATES.length, items });
+});
+
+const PER_RUN = 3;
+
+/** Refresh the next few candidates in turn. A failed search keeps the previous answer. */
+export async function refreshBuys(env: Env, ctx: ExecutionContext): Promise<void> {
+  const kv = env.BUYS;
+  if (!kv) return;
+  const next = Number((await kv.get(NEXT_KEY)) ?? 0) || 0;
+  for (let k = 0; k < PER_RUN; k++) {
+    const i = (next + k) % BUY_CANDIDATES.length;
+    try {
+      const res = await app.request(`${ENDPOINTS.buys}/${i}`, {}, env, ctx);
+      if (res.ok) await kv.put(buyKey(i), await res.text());
+    } catch {
+      // keep the previous answer for this one
+    }
+  }
+  await kv.put(NEXT_KEY, String((next + PER_RUN) % BUY_CANDIDATES.length));
+}
+
+export default {
+  fetch: app.fetch,
+  scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(refreshBuys(env, ctx)),
+};
+export { app };
