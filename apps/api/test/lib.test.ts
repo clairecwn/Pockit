@@ -42,10 +42,16 @@ describe("cached", () => {
 });
 
 describe("fetchJson", () => {
+  it("retries a rate-limited call before giving up", async () => {
+    let n = 0;
+    const f = async () => (++n < 3 ? json({}, 429) : json({ ok: true }));
+    expect(await fetchJson(f, "P", "https://x/", {}, 8000, [1, 1])).toEqual({ ok: true });
+    expect(n).toBe(3);
+  });
   it("maps timeouts, rate limits and http errors without leaking the URL", async () => {
     const timeout = vi.fn().mockRejectedValue(Object.assign(new Error("t"), { name: "TimeoutError" }));
     await expect(fetchJson(timeout, "P", "https://x/?key=SECRET")).rejects.toMatchObject({ status: 504 });
-    await expect(fetchJson(async () => json({}, 429), "P", "https://x/?key=SECRET")).rejects.toMatchObject({ status: 429 });
+    await expect(fetchJson(async () => json({}, 429), "P", "https://x/?key=SECRET", {}, 8000, [])).rejects.toMatchObject({ status: 429 });
     const err = await fetchJson(async () => json({}, 500), "P", "https://x/?key=SECRET").catch((e: AppError) => e);
     expect(err).toMatchObject({ status: 502 });
     expect((err as AppError).message).not.toContain("SECRET");

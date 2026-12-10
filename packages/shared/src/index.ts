@@ -26,14 +26,16 @@ export const ProductGuess = z.object({
   searchQueryJa: z.string().nullable().default(null), // Japanese query for Rakuten
   confidence: z.number().min(0).max(1),
   profile: ProductProfile.default({}),
+  tagPriceYen: z.number().positive().nullable().default(null), // read off the shelf tag or sticker, tax-included when shown
 });
 export type ProductGuess = z.infer<typeof ProductGuess>;
 
 export const IdentifyRequest = z.object({
   imageBase64: z.string().optional(), // JPEG, no data: prefix, max ~1MB
+  images: z.array(z.string()).max(4).optional(), // extra angles: back label, price tag
   text: z.string().optional(),
   barcode: z.string().optional(),
-}).refine((v) => v.imageBase64 || v.text || v.barcode, "one input required");
+}).refine((v) => v.imageBase64 || v.images?.length || v.text || v.barcode, "one input required");
 export type IdentifyRequest = z.infer<typeof IdentifyRequest>;
 
 export const PriceHit = z.object({
@@ -70,12 +72,6 @@ export type StoreLink = z.infer<typeof StoreLink>;
 export const FxRate = z.object({ from: z.string(), to: z.string(), rate: z.number(), asOf: z.string() });
 export type FxRate = z.infer<typeof FxRate>;
 
-export const Deal = z.object({
-  id: z.string(), title: z.string(), country: z.enum(["SG", "JP"]), category: Category.or(z.literal("all")),
-  url: z.string().url(), note: z.string().optional(), validUntil: z.string().nullable().default(null),
-});
-export type Deal = z.infer<typeof Deal>;
-
 export const TranslateRequest = z.object({ text: z.string().min(1).max(2000), from: z.string(), to: z.string() });
 export const TranslateResponse = z.object({ text: z.string() });
 
@@ -91,8 +87,26 @@ export const NearbyShop = z.object({
   name: z.string(), type: z.string().nullable(), address: z.string().nullable(),
   distanceM: z.number(), mapsUrl: z.string().url(), rating: z.number().nullable(),
   lat: z.number(), lng: z.number(), hoursToday: z.string().nullable().default(null), // e.g. "10 AM–10 PM" or "Open 24 hours"
+  website: z.string().nullable().default(null), // for the shop's logo
 });
 export type NearbyShop = z.infer<typeof NearbyShop>;
+
+/** Branches of one chain: in Singapore, or around you in Japan. */
+export const OutletsQuery = z.object({
+  shop: z.string().trim().min(1).max(80), country: z.enum(["sg", "jp"]),
+  lat: z.coerce.number().min(-90).max(90).optional(), lng: z.coerce.number().min(-180).max(180).optional(),
+});
+export const Outlet = NearbyShop.extend({ distanceM: z.number().nullable() });
+export type Outlet = z.infer<typeof Outlet>;
+
+export const ProductImage = z.object({ url: z.string().url().nullable() });
+
+/** A product that costs clearly less in Japan than in Singapore, with real listings on both sides. */
+export const BestBuy = z.object({
+  name: z.string(), brand: z.string(), queryJa: z.string(), category: Category, imageUrl: z.string().url().nullable(),
+  jpYen: z.number(), jpShop: z.string(), sgPrice: z.number(), sgShop: z.string(), savingPct: z.number(),
+});
+export type BestBuy = z.infer<typeof BestBuy>;
 
 /** Local-only record of every comparison; exportable later as training data. */
 export const ScanLog = z.object({
@@ -129,7 +143,7 @@ export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFr
   return { effectiveJpPrice, saving, verdict } as const;
 }
 
-export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", deals: "/api/deals", nearby: "/api/nearby" } as const;
+export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", nearby: "/api/nearby", outlets: "/api/outlets", productImage: "/api/product-image", buys: "/api/buys" } as const;
 
 /** Per-property similarity, each 0 to 1, as judged against the scanned product's profile. */
 export const SimilarityScores = z.object({

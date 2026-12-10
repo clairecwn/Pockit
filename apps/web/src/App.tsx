@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
-import type { IdentifyRequest, ProductGuess, ScanLog } from "@pockit/shared";
+import { ProductProfile, type BestBuy, type IdentifyRequest, type ProductGuess, type ScanLog } from "@pockit/shared";
 import { CameraView } from "./components/CameraView";
 import { ConverterSheet, RateChip } from "./components/Converter";
 import { Icon } from "./components/icons";
@@ -19,7 +19,13 @@ const TranslateScreen = lazy(() => import("./screens/TranslateScreen").then((m) 
 type Flow =
   | null
   | { step: "camera" }
-  | { step: "result"; guess: ProductGuess; notice: string | null; photoUrl: string | null; existing?: ScanLog };
+  | { step: "result"; guess: ProductGuess; notice: string | null; photoUrl: string | null; existing?: ScanLog; yen?: number };
+
+/** A best buy already has a known product and Japan price, so it opens straight on the comparison. */
+const guessFromBuy = (b: BestBuy): ProductGuess => ({
+  brand: b.brand, name: b.name, category: b.category, attributes: [], barcode: null, searchQuery: `${b.brand} ${b.name}`,
+  searchQueryJa: b.queryJa, confidence: 1, profile: ProductProfile.parse({}), tagPriceYen: null,
+});
 
 export function App() {
   const { api, online } = useApp();
@@ -44,7 +50,7 @@ export function App() {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
-    setCamStatus("Reading the product…");
+    setCamStatus(req.images && req.images.length > 1 ? `Reading ${req.images.length} photos…` : "Reading the product…");
     try {
       setFlow({ step: "result", guess: await api.identify(req), notice: null, photoUrl });
     } catch (e) {
@@ -74,7 +80,11 @@ export function App() {
             <Suspense fallback={null}><TranslateScreen /></Suspense>
           </section>
         )}
-        {seen.has("deals") && <section className="screen" hidden={tab !== "deals"}><DealsScreen /></section>}
+        {seen.has("deals") && (
+          <section className="screen" hidden={tab !== "deals"}>
+            <DealsScreen onOpen={(b) => setFlow({ step: "result", guess: guessFromBuy(b), notice: null, photoUrl: b.imageUrl, yen: b.jpYen })} />
+          </section>
+        )}
       </main>
       <TabBar current={tab} onChange={go} onScan={() => setFlow({ step: "camera" })} />
 
@@ -84,13 +94,13 @@ export function App() {
       {flow?.step === "camera" && (
         <CameraView busy={busy} onClose={() => setFlow(null)} onType={() => setTyping({ voice: false })}
           top={<RateChip className="rate glass" onClick={() => setConverter(true)} />}
-          status={camStatus ?? "Point at the product or its barcode"}
+          status={camStatus ?? "Snap the product. Barcodes scan by themselves."}
           onBarcode={(code) => { navigator.vibrate?.(10); void identify({ barcode: code }, manualGuess("", code), null); }}
-          onPhoto={(b64) => void identify({ imageBase64: b64 }, manualGuess(""), `data:image/jpeg;base64,${b64}`)}
+          onDone={(shots) => void identify({ images: shots }, manualGuess(""), `data:image/jpeg;base64,${shots[0]}`)}
         />
       )}
       {flow?.step === "result" && (
-        <ResultScreen key={flow.existing?.id ?? flow.guess.name} initial={flow.guess} notice={flow.notice} photoUrl={flow.photoUrl} existing={flow.existing} onClose={close} />
+        <ResultScreen key={flow.existing?.id ?? flow.guess.name} initial={flow.guess} notice={flow.notice} photoUrl={flow.photoUrl} existing={flow.existing} yen={flow.yen} onClose={close} />
       )}
 
       {typing && (

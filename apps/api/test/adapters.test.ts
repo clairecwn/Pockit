@@ -39,7 +39,7 @@ describe("GeminiClient", () => {
     let seen: RequestInit | undefined;
     let seenUrl = "";
     const f = mockFetch({ "generateContent": (u, init) => ((seenUrl = u), (seen = init), geminiReply(guess)) });
-    const out = await new GeminiClient("KEY", f).identify({ imageBase64: "AAAA", text: "shoe" });
+    const out = await new GeminiClient("KEY", f).identify({ images: ["AAAA"], text: "shoe" });
     expect(out.searchQueryJa).toBe("アシックス ゲルカヤノ 14");
     expect(seenUrl).toContain(GEMINI_MODEL);
     expect(seenUrl).not.toContain("KEY");

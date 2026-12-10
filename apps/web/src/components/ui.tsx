@@ -2,22 +2,27 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { shopLogoUrl, shortShop } from "../lib/shops";
 import { Icon } from "./icons";
 
-/** Shop's real logo when we know its site, otherwise its initial. */
-export function ShopLogo({ shop }: { shop: string }) {
-  const url = shopLogoUrl(shop);
+/** Shop's real logo when we know its site, otherwise its initial. Google answers unknown sites with a 16 px globe. */
+export function ShopLogo({ shop, website, size }: { shop: string; website?: string | null; size?: number }) {
+  const url = shopLogoUrl(shop, website);
   const [failed, setFailed] = useState(false);
+  const style = size ? { width: size, height: size, borderRadius: size / 3.2 } : undefined;
   return (
-    <span className="logo-dot" aria-hidden>
-      {url && !failed ? <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} /> : shortShop(shop).slice(0, 1).toUpperCase()}
+    <span className="logo-dot" aria-hidden style={style}>
+      {url && !failed
+        ? <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} onLoad={(e) => e.currentTarget.naturalWidth < 32 && setFailed(true)} />
+        : shortShop(shop).slice(0, 1).toUpperCase()}
     </span>
   );
 }
 
-/** Product photo from a listing; falls back to the thinking mascot. */
-export function ProductPic({ src, alt = "" }: { src: string | null | undefined; alt?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return <img src="/mascot/think.webp" alt="" style={{ width: "62%", height: "auto", objectFit: "contain", background: "transparent" }} />;
-  return <img className="photo" src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+/** Product photo shown whole on white. Tries each source in turn (some shops block embedding), then the mascot. */
+export function ProductPic({ src, alt = "" }: { src: string | null | undefined | (string | null | undefined)[]; alt?: string }) {
+  const list = (Array.isArray(src) ? src : [src]).filter((x): x is string => !!x);
+  const [i, setI] = useState(0);
+  const url = list[i];
+  if (!url) return <img className="placeholder" src="/mascot/think.webp" alt="" />;
+  return <img key={url} className="photo" src={url} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setI((n) => n + 1)} />;
 }
 
 /** Bottom sheet: tap the scrim, press Escape or drag the handle down to close. */

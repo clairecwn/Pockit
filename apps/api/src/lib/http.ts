@@ -15,15 +15,22 @@ export async function fetchJson(
   url: string,
   init: RequestInit = {},
   timeoutMs = 8000,
+  retryDelaysMs: number[] = [400, 1100],
 ): Promise<unknown> {
   let res: Response;
-  try {
-    res = await f(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
-  } catch (e) {
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
-      throw new AppError(504, "upstream_timeout", `${provider} timed out`);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await f(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (e) {
+      if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+        throw new AppError(504, "upstream_timeout", `${provider} timed out`);
+      }
+      throw new AppError(502, "upstream_unreachable", `${provider} is unreachable`);
     }
-    throw new AppError(502, "upstream_unreachable", `${provider} is unreachable`);
+    // Serper allows 5 requests a second; one screen can briefly need more, so wait and try again.
+    const wait = retryDelaysMs[attempt];
+    if (res.status !== 429 || wait === undefined) break;
+    await new Promise((r) => setTimeout(r, wait + Math.random() * 300));
   }
   if (res.status === 429) throw new AppError(429, "upstream_rate_limited", `${provider} rate limit reached`);
   if (!res.ok) throw new AppError(502, "upstream_error", `${provider} returned HTTP ${res.status}`);

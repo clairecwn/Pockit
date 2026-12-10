@@ -1,18 +1,20 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { Category, Deal, ENDPOINTS, IdentifyRequest, NearbyQuery, SimilarRequest, similarityScore, TranslateRequest, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
+import { Category, ENDPOINTS, IdentifyRequest, NearbyQuery, OutletsQuery, SimilarRequest, similarityScore, TranslateRequest, type BestBuy, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
 import { GeminiClient } from "./adapters/gemini";
 import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
 import { searchShopping } from "./adapters/serper";
-import { searchNearby } from "./adapters/serper-maps";
+import { searchNearby, searchOutlets } from "./adapters/serper-maps";
+import { findProductImage } from "./adapters/serper-images";
+import { englishJpHits } from "./lib/jp-names";
+import { BUY_CANDIDATES } from "./data/best-buys";
 import { sortHits } from "./lib/match";
 import { keepRetail } from "./lib/merchants";
 import { searchSg } from "./lib/sg-search";
 import { fetchRate } from "./adapters/frankfurter";
 import { translateMyMemory } from "./adapters/my-memory";
-import { rawDeals } from "./data/deals-source";
 import { cached, defaultStore } from "./lib/cache";
 import type { Env } from "./lib/env";
 import { AppError, parseOrThrow } from "./lib/errors";
@@ -51,7 +53,8 @@ async function readJson(req: Request): Promise<unknown> {
 
 app.post(ENDPOINTS.identify, async (c) => {
   const input = parseOrThrow(IdentifyRequest, await readJson(c.req.raw));
-  if (input.imageBase64 && input.imageBase64.length > MAX_IMAGE_B64) {
+  const images = [input.imageBase64, ...(input.images ?? [])].filter((x): x is string => !!x);
+  if (images.some((i) => i.length > MAX_IMAGE_B64)) {
     throw new AppError(413, "image_too_large", "Image must be under about 1 MB");
   }
   if (input.barcode !== undefined && !/^\d{8,14}$/.test(input.barcode)) {
@@ -71,13 +74,13 @@ app.post(ENDPOINTS.identify, async (c) => {
         return c.json(found);
       }
     }
-    if (!input.imageBase64 && !input.text) {
+    if (!images.length && !input.text) {
       throw new AppError(404, "barcode_not_found", "Barcode not found in Open Beauty/Food/Products Facts; send text or an image");
     }
   }
 
   if (!ai) throw new AppError(503, "gemini_not_configured", "GEMINI_API_KEY is not set on the server");
-  const guess = await ai.identify({ imageBase64: input.imageBase64, text: input.text });
+  const guess = await ai.identify({ images, text: input.text });
   return c.json<ProductGuess>(input.barcode ? { ...guess, barcode: input.barcode } : guess);
 });
 
@@ -87,7 +90,7 @@ const JpQuery = z.object({
   brand: z.string().trim().min(1).max(100).optional(),
 });
 
-async function jpHits(c: { env?: Env }, q: string, qJa: string | undefined, brand: string | undefined) {
+async function jpHits(c: { env?: Env }, q: string, qJa: string | undefined, brand: string | undefined, english = true) {
   const { SERPER_API_KEY, RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY, RAKUTEN_REFERER } = c.env ?? {};
   const keyword = qJa ?? q;
   const opts = { keyword, matchQueries: qJa ? [q, qJa] : [q], brand: brand ?? null };
@@ -99,12 +102,14 @@ async function jpHits(c: { env?: Env }, q: string, qJa: string | undefined, bran
   if (sources.length === 0) {
     throw new AppError(503, "price_source_not_configured", "SERPER_API_KEY is not set on the server");
   }
-  return cached(defaultStore(), `v3:jp:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
+  const ai = english ? gemini(c.env) : null;
+  return cached(defaultStore(), `v4:jp:${english ? "en" : "ja"}:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
     const results = await Promise.allSettled(sources.map((run) => run()));
     const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (ok.length === 0 && failed) throw failed.reason;
-    return sortHits(keepRetail("jp", ok.flat()));
+    const hits = sortHits(keepRetail("jp", ok.flat())).slice(0, 25);
+    return englishJpHits(hits, ai ? (t) => ai.toEnglish(t) : undefined);
   });
 }
 
@@ -207,14 +212,62 @@ app.post(ENDPOINTS.translate, async (c) => {
   }
 });
 
-app.get(ENDPOINTS.deals, (c) => {
-  const list = Array.isArray(rawDeals) ? rawDeals : [];
-  const deals = list.flatMap((d) => {
-    const r = Deal.safeParse(d);
-    return r.success ? [r.data] : [];
+app.get(ENDPOINTS.outlets, async (c) => {
+  const q = parseOrThrow(OutletsQuery, c.req.query());
+  const key = serperKey(c.env);
+  const lat = q.lat != null ? Math.round(q.lat * 100) / 100 : undefined; // about 1 km: enough to sort branches
+  const lng = q.lng != null ? Math.round(q.lng * 100) / 100 : undefined;
+  const list = await cached(defaultStore(), `v1:outlets:${q.country}:${q.shop.toLowerCase()}|${lat ?? ""},${lng ?? ""}`, 7 * 86_400, () =>
+    searchOutlets(key, { shop: q.shop, country: q.country, lat, lng }),
+  );
+  return c.json(list);
+});
+
+const ImageQuery = z.object({ q: z.string().trim().min(2).max(200) });
+
+app.get(ENDPOINTS.productImage, async (c) => {
+  const { q } = parseOrThrow(ImageQuery, c.req.query());
+  const key = serperKey(c.env);
+  const url = await cached(defaultStore(), `v1:img:${q.toLowerCase()}`, 30 * 86_400, () => findProductImage(key, q));
+  return c.json({ url });
+});
+
+const BUYS_TTL = 7 * 86_400; // prices of these staples move slowly, and each refresh costs about 7 searches
+/** Listed only when Japan's tag price is at least this much below the best Singapore price. */
+const MIN_SAVING = 0.12;
+
+async function bestBuy(c: { env?: Env }, cand: (typeof BUY_CANDIDATES)[number], rate: number): Promise<BestBuy | null> {
+  const key = serperKey(c.env);
+  const q = `${cand.brand} ${cand.name}`;
+  return cached(defaultStore(), `v5:buy:${q}`, BUYS_TTL, async () => {
+    const [jp, sg, img] = await Promise.all([
+      // A failed search throws, so it is retried next time instead of being cached as "not a deal".
+      jpHits(c, q, cand.ja, cand.brand),
+      searchSg(key, { q, brand: cand.brand, category: cand.category }),
+      findProductImage(key, q).catch(() => null),
+    ]);
+    const jpExact = jp.filter((h) => h.matchTier === "exact" && h.price >= (cand.minYen ?? 0)).map((h) => h.price).sort((a, b) => a - b);
+    // Compared with shops you can walk into in Singapore: marketplace resellers mark Japanese goods up.
+    const sgExact = sg.filter((h) => h.matchTier === "exact" && h.storeType === "store" && h.price >= (cand.minSgd ?? 0)).sort((a, b) => a.price - b.price);
+    if (!jpExact.length || !sgExact.length) return null;
+    const jpYen = jpExact[Math.floor(jpExact.length / 2)]!; // the typical price, not a one-off listing
+    const sgBest = sgExact[0]!;
+    const saving = 1 - (jpYen * rate) / sgBest.price;
+    if (saving < MIN_SAVING) return null;
+    const jpShop = jp.find((h) => h.price === jpYen)?.shop ?? "";
+    return { name: cand.name, brand: cand.brand, queryJa: cand.ja, category: cand.category, imageUrl: img, jpYen, jpShop, sgPrice: sgBest.price, sgShop: sgBest.shop, savingPct: Math.round(saving * 100) };
   });
-  if (deals.length < list.length) console.warn(`deals.json: skipped ${list.length - deals.length} invalid entries`);
-  return c.json(deals);
+}
+
+// One product per request: the free Workers plan allows 50 outbound calls per request, and each product needs about 8.
+app.get(ENDPOINTS.buys, (c) => c.json({ count: BUY_CANDIDATES.length }));
+
+app.get(`${ENDPOINTS.buys}/:i`, async (c) => {
+  const i = Number(c.req.param("i"));
+  const cand = Number.isInteger(i) ? BUY_CANDIDATES[i] : undefined;
+  if (!cand) throw new AppError(404, "not_found", "No such item");
+  const fx = await cached(defaultStore(), "fx:JPY:SGD", FX_TTL, () => fetchRate("JPY", "SGD"));
+  return c.json(await bestBuy(c, cand, fx.rate));
 });
 
 export default app;

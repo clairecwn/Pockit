@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Category, NearbyShop } from "@pockit/shared";
+import type { Category, NearbyShop, Outlet } from "@pockit/shared";
 import { defaultFetch, fetchJson, type Fetcher } from "../lib/http";
 
 // Google Maps places via serper.dev: shops near the user that are likely to stock the item.
@@ -20,6 +20,7 @@ const Place = z.object({
   type: z.string().optional(),
   cid: z.string().optional(),
   openingHours: z.record(z.string()).optional(),
+  website: z.string().optional(),
 });
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -47,36 +48,68 @@ export function nearbyQuery(category: Category, brand?: string): string {
   return ownStores ? brand : `${brand ? `${brand} ` : ""}${SHOP_KIND[category]}`;
 }
 
+async function places(apiKey: string, q: string, ll: string, gl: "jp" | "sg", f: Fetcher) {
+  const body = Reply.parse(
+    await fetchJson(f, "Serper", ENDPOINT, {
+      method: "POST",
+      headers: { "X-API-KEY": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ q, ll, gl, hl: "en" }),
+    }),
+  );
+  return body.places.flatMap((raw) => {
+    const p = Place.safeParse(raw);
+    return p.success ? [p.data] : [];
+  });
+}
+
+type RawPlace = z.infer<typeof Place>;
+const toShop = (p: RawPlace, d: number) => ({
+  name: p.title,
+  type: p.type ?? null,
+  address: p.address ?? null,
+  distanceM: d,
+  mapsUrl: p.cid ? `https://maps.google.com/?cid=${p.cid}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.title} ${p.address ?? ""}`)}`,
+  rating: p.rating ?? null,
+  lat: p.latitude,
+  lng: p.longitude,
+  hoursToday: hoursToday(p.openingHours),
+  website: p.website ?? null,
+});
+
 export async function searchNearby(
   apiKey: string,
   opts: { lat: number; lng: number; category: Category; brand?: string; maxM?: number },
   f: Fetcher = defaultFetch,
 ): Promise<NearbyShop[]> {
-  const body = Reply.parse(
-    await fetchJson(f, "Serper", ENDPOINT, {
-      method: "POST",
-      headers: { "X-API-KEY": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ q: nearbyQuery(opts.category, opts.brand), ll: `@${opts.lat},${opts.lng},15z`, gl: "jp", hl: "en" }),
-    }),
-  );
   const here = { lat: opts.lat, lng: opts.lng };
-  const shops: NearbyShop[] = [];
-  for (const raw of body.places) {
-    const p = Place.safeParse(raw);
-    if (!p.success) continue;
-    const d = distanceM(here, { lat: p.data.latitude, lng: p.data.longitude });
-    if (d > (opts.maxM ?? 2000)) continue;
-    shops.push({
-      name: p.data.title,
-      type: p.data.type ?? null,
-      address: p.data.address ?? null,
-      distanceM: d,
-      mapsUrl: p.data.cid ? `https://maps.google.com/?cid=${p.data.cid}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.data.title)}`,
-      rating: p.data.rating ?? null,
-      lat: p.data.latitude,
-      lng: p.data.longitude,
-      hoursToday: hoursToday(p.data.openingHours),
-    });
-  }
-  return shops.sort((a, b) => a.distanceM - b.distanceM).slice(0, 6);
+  return (await places(apiKey, nearbyQuery(opts.category, opts.brand), `@${opts.lat},${opts.lng},15z`, "jp", f))
+    .map((p) => toShop(p, distanceM(here, { lat: p.latitude, lng: p.longitude })))
+    .filter((s) => s.distanceM <= (opts.maxM ?? 2000))
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .slice(0, 6);
+}
+
+const SG_CENTRE = { lat: 1.3521, lng: 103.8198 };
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9@]+/g, " ").trim().split(" ").filter((w) => w.length > 1);
+
+/**
+ * Branches of one chain. Singapore: island-wide, sorted by name of area. Japan: around the given point, nearest first.
+ * Places whose name shares no word with the chain are dropped (Maps mixes in other shops).
+ */
+export async function searchOutlets(
+  apiKey: string,
+  opts: { shop: string; country: "sg" | "jp"; lat?: number; lng?: number },
+  f: Fetcher = defaultFetch,
+): Promise<Outlet[]> {
+  const sg = opts.country === "sg";
+  const centre = !sg && opts.lat != null && opts.lng != null ? { lat: opts.lat, lng: opts.lng } : sg ? SG_CENTRE : null;
+  const ll = centre ? `@${centre.lat},${centre.lng},${sg ? 11 : 14}z` : "@35.6812,139.7671,11z";
+  const want = words(opts.shop);
+  const list = await places(apiKey, sg ? `${opts.shop} Singapore` : opts.shop, ll, opts.country, f);
+  return list
+    .filter((p) => (sg ? /singapore/i.test(p.address ?? "") : true))
+    .filter((p) => { const have = words(p.title); return want.some((w) => have.includes(w)); })
+    .map((p) => ({ ...toShop(p, 0), distanceM: !sg && centre ? distanceM(centre, { lat: p.latitude, lng: p.longitude }) : null }))
+    .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0))
+    .slice(0, 12);
 }

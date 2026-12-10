@@ -3,13 +3,6 @@ import app from "../src/index";
 import type { Env } from "../src/lib/env";
 import { json, mockFetch } from "./helpers";
 
-vi.mock("../src/data/deals-source", () => ({
-  rawDeals: [
-    { id: "1", title: "Tax-free", country: "JP", category: "all", url: "https://example.com/a" },
-    { id: "bad" },
-  ],
-}));
-
 const guess = {
   brand: "Asics", name: "Gel-Kayano 14", category: "shoes", attributes: [], barcode: null,
   searchQuery: "Asics Gel-Kayano 14", searchQueryJa: "アシックス ゲルカヤノ 14", confidence: 0.8,
@@ -128,19 +121,11 @@ describe("POST /api/translate", () => {
   });
 });
 
-describe("GET /api/deals", () => {
-  it("returns valid deals and skips invalid ones", async () => {
-    const deals = (await (await app.request("/api/deals", {}, env)).json()) as { id: string; validUntil: null }[];
-    expect(deals).toHaveLength(1);
-    expect(deals[0]).toMatchObject({ id: "1", validUntil: null });
-  });
-});
-
 describe("CORS and errors", () => {
   it("defaults to any origin and honours ALLOWED_ORIGIN", async () => {
-    const any = await app.request("/api/deals", { headers: { Origin: "https://a.example" } }, env);
+    const any = await app.request("/api/sg-links?q=x", { headers: { Origin: "https://a.example" } }, env);
     expect(any.headers.get("access-control-allow-origin")).toBe("*");
-    const one = await app.request("/api/deals", { headers: { Origin: "https://a.example" } }, { ...env, ALLOWED_ORIGIN: "https://a.example" });
+    const one = await app.request("/api/sg-links?q=x", { headers: { Origin: "https://a.example" } }, { ...env, ALLOWED_ORIGIN: "https://a.example" });
     expect(one.headers.get("access-control-allow-origin")).toBe("https://a.example");
   });
   it("answers preflight and unknown routes as JSON", async () => {

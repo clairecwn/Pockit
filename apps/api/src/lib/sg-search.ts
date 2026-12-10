@@ -26,7 +26,7 @@ export async function searchSg(
   f?: Fetcher,
 ): Promise<PriceHit[]> {
   const chain = sameChain(opts.store);
-  const targets = [...new Set([chain, ...retailersFor(opts.category, opts.chains ?? 3)].filter((r) => r !== undefined))].slice(0, 4);
+  const targets = [...new Set([chain, ...retailersFor(opts.category, opts.chains ?? 2)].filter((r) => r !== undefined))].slice(0, 3);
   const base = { matchQueries: [opts.q], brand: opts.brand, country: "sg" as const };
 
   const runs = [

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Category, type Place, type PriceHit, type ProductGuess, type ScanLog, type SimilarItem } from "@pockit/shared";
 import { Icon } from "../components/icons";
 import { NearbyView } from "../components/NearbyView";
+import { OutletsView } from "../components/OutletsView";
 import { Keypad, ProductPic, Sheet, ShopLogo, Toggle } from "../components/ui";
 import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
@@ -20,6 +21,7 @@ interface Props {
   notice: string | null;
   photoUrl: string | null; // the user's own snapshot, used only until a listing photo arrives
   existing?: ScanLog; // reopened from history or the wishlist
+  yen?: number; // a known Japan price, e.g. from a best buy
   onClose: () => void;
 }
 
@@ -33,14 +35,15 @@ function autoPick(hits: PriceHit[]): PriceHit | null {
   return pool.find((h) => h.sameStore) ?? byPrice.find((h) => h.storeType === "store") ?? byPrice[0] ?? null;
 }
 
-const kind = (h: PriceHit) => (h.sameStore ? "Same shop" : h.storeType === "store" ? "Has shops" : "Online");
 
-export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: Props) {
+export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYen, onClose }: Props) {
   const { api, settings, online } = useApp();
   const home = settings.homeCurrency;
   const [guess, setGuess] = useState(existing?.userCorrectedGuess ?? existing?.guess ?? initial);
   const [searchGuess, setSearchGuess] = useState(guess);
-  const [yen, setYen] = useState(existing?.jpPriceJpy != null ? String(existing.jpPriceJpy) : "");
+  const startYen = existing?.jpPriceJpy ?? knownYen ?? initial.tagPriceYen;
+  const [yen, setYen] = useState(startYen != null ? String(startYen) : "");
+  const [yenFrom] = useState(existing ? null : knownYen != null ? "Typical Japan price" : initial.tagPriceYen != null ? "Read from the tag" : null);
   const [homeText, setHomeText] = useState(existing?.homePrice != null ? String(existing.homePrice) : "");
   const [homeFrom, setHomeFrom] = useState<{ shop: string; auto: boolean } | null>(existing?.homeShop ? { shop: existing.homeShop, auto: false } : null);
   const [taxFree, setTaxFree] = useState(true);
@@ -50,7 +53,10 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
   const [similar, setSimilar] = useState<Remote<SimilarItem[]> | null>(null);
   const [panel, setPanel] = useState<Panel>("sg");
   const [showAll, setShowAll] = useState(false);
-  const [sheet, setSheet] = useState<SheetKind>(existing || initial.confidence === 0 ? null : "yen");
+  // The keypad only opens when the photo didn't show a price.
+  const [sheet, setSheet] = useState<SheetKind>(existing || startYen != null || initial.confidence === 0 ? null : "yen");
+  const [outlets, setOutlets] = useState<null | { shop: string; country: "sg" | "jp"; price: { amount: number; currency: string }; url: string | null }>(null);
+  const [packshot, setPackshot] = useState<string | null>(null);
   const [nearby, setNearby] = useState(false);
   const [liked, setLikedState] = useState(existing?.liked ?? false);
   const [place, setPlace] = useState<Place | null>(existing?.place ?? null);
@@ -72,6 +78,13 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
       .catch((e) => live && setHomeHits({ state: "error", message: describeError(e) }));
     return () => { live = false; };
   }, [api, searchGuess, online, home]);
+
+  useEffect(() => {
+    if (existing?.imageUrl) return;
+    let live = true;
+    api.productImage(searchGuess.searchQuery || searchGuess.name).then((r) => live && setPackshot(r.url)).catch(() => undefined);
+    return () => { live = false; };
+  }, [api, searchGuess]);
 
   const findSimilar = () => {
     setSimilar({ state: "loading" });
@@ -112,7 +125,7 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
     const all = [...(hits.state === "ok" ? hits.data : []), ...(homeHits.state === "ok" ? homeHits.data : [])];
     return all.find((h) => h.matchTier === "exact" && h.imageUrl)?.imageUrl ?? all.find((h) => h.imageUrl)?.imageUrl ?? null;
   }, [hits, homeHits]);
-  const imageUrl = existing?.imageUrl ?? listingImage;
+  const imageUrl = existing?.imageUrl ?? packshot ?? listingImage;
 
   // Every check is history: saved (upsert) shortly after anything changes.
   useEffect(() => {
@@ -142,9 +155,9 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
     if (result.verdict === "buy-at-home") return { w: "Buy at home", s: `${money(-saving!, home)} less ${homeFrom ? `at ${shortShop(homeFrom.shop)}` : "at home"}` };
     return { w: "About the same", s: `Within ${money(Math.abs(saving ?? 0), home)}` };
   })();
-  const mascot = result.verdict === "buy-in-japan" ? "cheer" : result.verdict === "unknown" ? null : "wave";
   const lowConfidence = guess.confidence > 0 && guess.confidence < 0.6;
   const sgCount = homeHits.state === "ok" ? homeHits.data.length : 0;
+  const openShop = (h: PriceHit, country: "sg" | "jp") => setOutlets({ shop: h.shop, country, price: { amount: h.price, currency: h.currency }, url: h.url });
 
   return (
     <div className="screen" style={{ zIndex: 35, background: "var(--cream)", paddingBottom: "calc(var(--safe-b) + 32px)" }}>
@@ -156,7 +169,7 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
 
       <div className="prod">
         <div className="pic">
-          {imageUrl ? <ProductPic src={imageUrl} alt={guess.name} /> : photoUrl ? <img className="cover" src={photoUrl} alt="" /> : <ProductPic src={null} />}
+          {imageUrl || listingImage ? <ProductPic src={[imageUrl, listingImage]} alt={guess.name} /> : photoUrl ? <img className="cover" src={photoUrl} alt="" /> : <ProductPic src={null} />}
         </div>
         <h2>{[guess.brand, guess.name].filter(Boolean).join(" ")}</h2>
         <button className={`edit${lowConfidence || initial.confidence === 0 ? " warn" : ""}`} onClick={() => setSheet("edit")}>
@@ -165,36 +178,30 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
         </button>
       </div>
 
-      <div className="vs">
-        <button className={`pc press${jpYen == null ? " ask" : ""}`} onClick={() => setSheet("yen")}>
-          <span className="c"><span className="flag jp" />Japan</span>
-          <span className={`p${hereHome == null ? " empty" : ""}`}>{hereHome != null ? money(hereHome, home) : jpYen == null ? "Tap" : "¥"}</span>
-          <div className="sub num">{jpYen != null ? `${money(jpYen, "JPY")} tag` : "Enter tag price"}</div>
-          {taxFree && jpYen != null && <span className="pill peach">Tax-free</span>}
-        </button>
-        <button className="pc press" onClick={() => setSheet("home")}>
-          <span className="c"><span className="flag sg" />Singapore</span>
-          <span className={`p${homePrice == null ? " empty" : ""}`}>{homePrice != null ? money(homePrice, home) : homeHits.state === "loading" ? "…" : "Add"}</span>
-          <div className="sub">{homeFrom ? shortShop(homeFrom.shop) : homeHits.state === "loading" ? "Searching shops" : "No listing found"}</div>
-          {sgCount > 0 && <span className="pill soft">{sgCount} {sgCount === 1 ? "shop" : "shops"}</span>}
-        </button>
-        <span className="vsdot">VS</span>
-      </div>
-
       <div className={`verdict ${result.verdict}`} aria-live="polite" onClick={() => jpYen == null && setSheet("yen")}>
         <div className="w">{verdictText.w}</div>
         {verdictText.s && <div className="s num">{verdictText.s}</div>}
-        {mascot && <img src={`/mascot/${mascot}.webp`} alt="" />}
       </div>
-      {fx && jpYen != null && (
-        <p className="basis num"><span style={{ width: 14, height: 14, display: "inline-grid" }}>{Icon.clock}</span>
-          ¥100 = {money(100 * fx, home)} · {shortDate(rate!.rate.asOf)}{rate!.stale ? " · saved rate" : ""}{taxFree ? ` · ${Math.round(settings.taxFreeRate * 100)}% tax back` : ""}
-        </p>
-      )}
+
+      <div className="compare">
+        <button className="row press" onClick={() => setSheet("yen")}>
+          <span className="k">Here</span>
+          <span className="v num">{jpYen != null ? money(jpYen, "JPY") : <em>Add price</em>}</span>
+          <span className="n num">{hereHome != null ? `${money(hereHome, home)}${taxFree ? " after tax back" : ""}` : yenFrom ?? "Tap to type it"}</span>
+        </button>
+        <button className="row press" onClick={() => setSheet("home")}>
+          <span className="k">Singapore</span>
+          <span className="v num">{homePrice != null ? money(homePrice, home) : homeHits.state === "loading" ? "…" : <em>Add price</em>}</span>
+          <span className="n">{homeFrom ? shortShop(homeFrom.shop) : homeHits.state === "loading" ? "Checking shops" : "No listing found"}</span>
+        </button>
+        {fx && jpYen != null && (
+          <p className="basis num">¥100 = {money(100 * fx, home)} · {shortDate(rate!.rate.asOf)}{yenFrom ? ` · ${yenFrom.toLowerCase()}` : ""}</p>
+        )}
+      </div>
 
       <div className="chips" style={{ marginTop: 22 }} role="tablist">
-        <button className="chip press" role="tab" aria-pressed={panel === "sg"} onClick={() => { setPanel("sg"); setShowAll(false); }}><span className="flag sg" />Singapore{sgCount > 0 && <span className="n">{sgCount}</span>}</button>
-        <button className="chip press" role="tab" aria-pressed={panel === "jp"} onClick={() => { setPanel("jp"); setShowAll(false); }}><span className="flag jp" />Japan</button>
+        <button className="chip press" role="tab" aria-pressed={panel === "sg"} onClick={() => { setPanel("sg"); setShowAll(false); }}>Singapore{sgCount > 0 && <span className="n">{sgCount}</span>}</button>
+        <button className="chip press" role="tab" aria-pressed={panel === "jp"} onClick={() => { setPanel("jp"); setShowAll(false); }}>Japan</button>
         <button className="chip press" role="tab" aria-pressed={panel === "similar"} onClick={() => { setPanel("similar"); setShowAll(false); }}>Similar</button>
         <button className="chip press" onClick={() => setNearby(true)}><span style={{ width: 18, height: 18, display: "inline-grid" }}>{Icon.pin}</span>Nearby</button>
       </div>
@@ -203,13 +210,18 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
         {panel === "sg" && (
           <Ladder remote={homeHits} showAll={showAll} onMore={() => setShowAll(true)} empty="No Singapore shops list this. Try Similar."
             here={hereHome != null ? { price: hereHome, currency: home, label: store ? `Here · ${store}` : "Here in Japan" } : null}
-            row={(h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: h.currency, sub: [kind(h), h.matchTier === "same-brand" ? "Same brand" : null].filter(Boolean).join(" · "), used: homeFrom?.shop === h.shop && homePrice === h.price, onClick: () => useHome(h.price, h.shop) })}
+            row={(h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: h.currency, walkIn: h.storeType === "store",
+              sub: [h.sameStore ? "Same shop" : h.storeType === "store" ? "See branches" : "Online", h.matchTier === "same-brand" ? "same brand" : null].filter(Boolean).join(" · "),
+              used: homeFrom?.shop === h.shop && homePrice === h.price,
+              onClick: () => { useHome(h.price, h.shop); if (h.storeType === "store") openShop(h, "sg"); }, href: h.storeType === "store" ? undefined : h.url })}
           />
         )}
         {panel === "jp" && (
           <Ladder remote={hits} showAll={showAll} onMore={() => setShowAll(true)} empty="No other Japan prices found."
             here={jpYen != null ? { price: jpYen, currency: "JPY", label: store ? `Here · ${store}` : "Here" } : null}
-            row={(h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: "JPY", sub: h.matchTier === "exact" ? "Online in Japan" : "Same brand · online", href: h.url })}
+            row={(h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: "JPY", walkIn: h.storeType === "store",
+              sub: [h.storeType === "store" ? "Find nearby" : "Online", h.matchTier === "exact" ? null : "same brand"].filter(Boolean).join(" · "),
+              onClick: h.storeType === "store" ? () => openShop(h, "jp") : undefined, href: h.storeType === "store" ? undefined : h.url })}
           />
         )}
         {panel === "similar" && (
@@ -265,6 +277,9 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
         <EditSheet guess={guess} store={store} onClose={() => setSheet(null)}
           onSave={(g, s) => { setGuess(g); setStore(s); setSearchGuess(g); setHomeFrom(null); setHomeText(""); setSheet(null); }} />
       )}
+      {outlets && (
+        <OutletsView shop={outlets.shop} country={outlets.country} price={outlets.price} listingUrl={outlets.url} near={outlets.country === "jp" ? place : null} onClose={() => setOutlets(null)} />
+      )}
       {nearby && (
         <NearbyView guess={searchGuess} hereYen={jpYen} sightings={sightings} onPlace={setPlace} onClose={() => setNearby(false)}
           elsewhereYen={hits.state === "ok" ? hits.data.filter((h) => h.matchTier === "exact").map((h) => h.price) : []} />
@@ -273,7 +288,7 @@ export function ResultScreen({ initial, notice, photoUrl, existing, onClose }: P
   );
 }
 
-interface Row { key: string; shop: string; price: number; currency: string; sub: string; used?: boolean; href?: string; onClick?: () => void }
+interface Row { key: string; shop: string; price: number; currency: string; sub: string; used?: boolean; href?: string; onClick?: () => void; walkIn?: boolean }
 
 /** Every shop ranked cheapest first, with the shop you're standing in placed among them. */
 function Ladder<T>({ remote, row, here, empty, showAll, onMore }: {
@@ -281,12 +296,14 @@ function Ladder<T>({ remote, row, here, empty, showAll, onMore }: {
 }) {
   if (remote.state === "loading") return <Skeletons />;
   if (remote.state === "error") return <p className="muted" style={{ padding: 12 }}>Prices unavailable. {remote.message}</p>;
-  const rows = remote.data.map(row).sort((a, b) => a.price - b.price);
+  const seen = new Set<string>();
+  const rows = remote.data.map(row).filter((r) => { const k = `${shortShop(r.shop)}|${r.price}`; return seen.has(k) ? false : (seen.add(k), true); }).sort((a, b) => a.price - b.price);
   if (!rows.length) return <div className="empty"><img src="/mascot/think.webp" alt="" /><p>{empty}</p></div>;
   type Item = Row & { here?: boolean };
   const items: Item[] = [...rows];
-  if (here) items.push({ key: "here", shop: here.label, price: here.price, currency: here.currency, sub: "Where you are", here: true });
-  items.sort((a, b) => a.price - b.price);
+  if (here) items.push({ key: "here", shop: here.label, price: here.price, currency: here.currency, sub: "Where you are", here: true, walkIn: true });
+  // Shops you can walk into first, cheapest first; online sellers after.
+  items.sort((a, b) => Number(!a.walkIn) - Number(!b.walkIn) || a.price - b.price);
   const shown = showAll ? items : items.slice(0, Math.max(5, items.findIndex((i) => i.here) + 1));
   return (
     <div className="ladder">
@@ -294,7 +311,6 @@ function Ladder<T>({ remote, row, here, empty, showAll, onMore }: {
         const d = here && !r.here ? r.price - here.price : null;
         const body = (
           <>
-            {i === 0 && <span className="rank" aria-label="Cheapest">1</span>}
             {r.here ? <span className="logo-dot" style={{ display: "grid" }}>{Icon.pin}</span> : <ShopLogo shop={r.shop} />}
             <span className="t"><b>{r.here ? r.shop : shortShop(r.shop)}</b><small>{r.sub}</small></span>
             <span className="pr">
@@ -303,10 +319,12 @@ function Ladder<T>({ remote, row, here, empty, showAll, onMore }: {
             </span>
           </>
         );
-        const cls = `rung press${r.here ? " here" : ""}${r.used ? " used" : ""}`;
-        return r.href
+        const cls = `rung press${r.here ? " here" : ""}${r.used ? " used" : ""}${r.walkIn ? "" : " online"}`;
+        const firstOnline = !r.walkIn && (i === 0 || shown[i - 1]!.walkIn);
+        const el = r.href
           ? <a key={r.key} className={cls} href={r.href} target="_blank" rel="noopener noreferrer">{body}</a>
           : <button key={r.key} className={cls} onClick={r.onClick} disabled={r.here}>{body}</button>;
+        return firstOnline ? [<h3 key="online-h" className="group">Online</h3>, el] : el;
       })}
       {!showAll && items.length > shown.length && <button className="more" onClick={onMore}>Show {items.length - shown.length} more</button>}
     </div>

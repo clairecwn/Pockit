@@ -1,61 +1,60 @@
 import { useEffect, useState } from "react";
-import type { Deal } from "@pockit/shared";
-import { Icon } from "../components/icons";
-import { ShopLogo } from "../components/ui";
+import type { BestBuy } from "@pockit/shared";
+import { ProductPic } from "../components/ui";
 import { useApp } from "../lib/app-context";
-import { describeError } from "../lib/api";
-import { shortDate } from "../lib/format";
+import { money } from "../lib/format";
+import { shortShop } from "../lib/shops";
 
 const GROUPS: [string, string, string[]][] = [
-  ["all", "All", []], ["beauty", "Beauty", ["makeup", "skincare"]], ["fashion", "Fashion", ["shoes", "clothing", "bags"]],
-  ["electronics", "Electronics", ["electronics"]], ["food", "Food", ["food"]],
+  ["all", "All", []], ["beauty", "Beauty", ["makeup", "skincare"]],
+  ["electronics", "Electronics", ["electronics"]], ["fashion", "Fashion", ["shoes", "clothing", "bags"]],
 ];
 
-export function DealsScreen() {
+/** Products clearly cheaper in Japan than at Singapore shops, biggest saving first. Each card loads on its own. */
+export function DealsScreen({ onOpen }: { onOpen: (b: BestBuy) => void }) {
   const { api, online } = useApp();
-  const [country, setCountry] = useState<"JP" | "SG">("JP");
+  const [buys, setBuys] = useState<BestBuy[]>([]);
+  const [pending, setPending] = useState(0);
   const [group, setGroup] = useState("all");
-  const [deals, setDeals] = useState<Deal[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    setError(null);
-    api.deals().then((d) => live && setDeals(d)).catch((e) => live && setError(describeError(e)));
+    (async () => {
+      const { count } = await api.buysCount();
+      setPending(count);
+      // One at a time: the price search behind each card allows only a few requests a second.
+      for (let i = 0; i < count && live; i++) {
+        const b = await api.buy(i).catch(() => null);
+        if (!live) return;
+        setPending((n) => n - 1);
+        if (b) setBuys((xs) => [...xs, b].sort((x, y) => y.savingPct - x.savingPct));
+      }
+    })().catch(() => live && setPending(0));
     return () => { live = false; };
   }, [api, online]);
 
   const cats = GROUPS.find(([g]) => g === group)![2];
-  const shown = (deals ?? []).filter((d) => d.country === country && (!cats.length || d.category === "all" || cats.includes(d.category)));
+  const shown = buys.filter((b) => !cats.length || cats.includes(b.category));
 
   return (
     <>
-      <div className="topbar">
-        <h1 className="title">Deals</h1>
-        <div className="chips" style={{ margin: 0, padding: 0 }}>
-          <button className="chip press" aria-pressed={country === "JP"} onClick={() => setCountry("JP")}><span className="flag jp" />Japan</button>
-          <button className="chip press" aria-pressed={country === "SG"} onClick={() => setCountry("SG")}><span className="flag sg" />Home</button>
-        </div>
-      </div>
-      <div className="chips" style={{ marginTop: 12 }}>
+      <div className="topbar"><h1 className="title">Cheaper in Japan</h1></div>
+      <div className="chips" style={{ marginTop: 10 }}>
         {GROUPS.map(([g, label]) => <button key={g} className="chip press" aria-pressed={group === g} onClick={() => setGroup(g)}>{label}</button>)}
       </div>
-      {error && <p className="banner warn" role="alert" style={{ marginTop: 12 }}>Deals unavailable. {error}</p>}
-      {!deals && !error && <div className="ladder" style={{ marginTop: 12 }}>{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 72, borderRadius: 20 }} />)}</div>}
-      <div className="ladder" style={{ marginTop: 12 }}>
-        {shown.map((d) => (
-          <a key={d.id} className="rung press" href={d.url} target="_blank" rel="noopener noreferrer">
-            <ShopLogo shop={d.title} />
-            <span className="t" style={{ whiteSpace: "normal" }}>
-              <b style={{ whiteSpace: "normal" }}>{d.title}</b>
-              <small style={{ whiteSpace: "normal" }}>{[d.note, d.validUntil ? `Until ${shortDate(d.validUntil)}` : null].filter(Boolean).join(" · ")}</small>
-            </span>
-            <span style={{ width: 20, height: 20, color: "var(--ink-2)", flex: "none" }}>{Icon.external}</span>
-          </a>
+      <div className="buys">
+        {shown.map((b) => (
+          <button key={b.brand + b.name} className="buy press" onClick={() => onOpen(b)}>
+            <span className="pic"><ProductPic src={b.imageUrl} alt="" /></span>
+            <span className="save num">−{b.savingPct}%</span>
+            <span className="nm"><small>{b.brand}</small>{b.name}</span>
+            <span className="px num"><b>{money(b.jpYen, "JPY")}</b> vs {money(b.sgPrice, "SGD")} {shortShop(b.sgShop)}</span>
+          </button>
         ))}
+        {pending > 0 && [0, 1].map((i) => <div key={i} className="buy skeleton" style={{ height: 250 }} />)}
       </div>
-      {deals && !shown.length && (
-        <div className="empty"><img src="/mascot/think.webp" alt="" /><p>No deals here right now.</p>{group !== "all" && <button className="btn" onClick={() => setGroup("all")}>Show all</button>}</div>
+      {pending === 0 && !shown.length && (
+        <div className="empty"><img src="/mascot/think.webp" alt="" /><p>Nothing clearly cheaper here right now.</p></div>
       )}
     </>
   );

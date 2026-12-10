@@ -25,9 +25,15 @@ function normaliseScores(raw: unknown): unknown {
   return out;
 }
 
-/** Free-tier Flash model per https://ai.google.dev/gemini-api/docs/pricing (3.8-flash hung in testing on 2026-12-09). */
-export const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+/**
+ * Free-tier Flash model per https://ai.google.dev/gemini-api/docs/pricing. With thinking at "minimal" it answered a
+ * product lookup in about 2 s on 2026-12-09, against 8 s (flash-lite) and 21 s (flash) with default thinking.
+ */
+export const GEMINI_MODEL = "gemini-3.5-flash";
+const FAST = { thinkingConfig: { thinkingLevel: "minimal" } };
+/** Used when the main model's free quota is used up; slower (about 4 s) but has its own quota. */
+export const GEMINI_FALLBACK = "gemini-3.5-flash-lite";
+const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 const Reply = z.object({
   candidates: z
@@ -44,7 +50,9 @@ query for Rakuten Ichiba, using the Japanese brand/product names Japanese shops 
 profile (object): purpose (what it is for), form (what kind of thing it is, e.g. "liquid blush", "round cheek brush"),
 finish (effect or surface, e.g. "dewy", "matte", "suede"), materials (array, e.g. "goat hair", "leather"),
 keyIngredients (array, up to 12, in label order, beauty and food only), claims (array, e.g. "12-hour wear",
-"fragrance-free"), priceTier (one of budget, mid, premium, luxury).
+"fragrance-free"), priceTier (one of budget, mid, premium, luxury),
+tagPriceYen (number or null): the price on a shelf tag, sticker or sign in the image, in yen. When a tag shows both
+税込 (tax included) and 税抜 (before tax), use the 税込 amount. null when no price is legible; never estimate.
 Read ingredients, materials and claims from the label or tag when they are visible in the image, including Japanese
 text (translate to English). Otherwise fill purpose, form, finish and priceTier from what the product is known to be,
 and leave materials, keyIngredients and claims empty rather than guessing.
@@ -53,11 +61,13 @@ Only report what you can see or are told. If unsure, lower confidence and use nu
 export class GeminiClient {
   constructor(private readonly apiKey: string, private readonly f: Fetcher = defaultFetch) {}
 
-  async identify(input: { imageBase64?: string; text?: string }): Promise<ProductGuess> {
+  async identify(input: { images?: string[]; text?: string }): Promise<ProductGuess> {
     const parts: unknown[] = [{ text: IDENTIFY_PROMPT }];
     if (input.text) parts.push({ text: `User description: ${input.text}` });
-    if (input.imageBase64) parts.push({ inlineData: { mimeType: "image/jpeg", data: input.imageBase64 } });
-    const text = await this.generate(parts, { responseMimeType: "application/json", temperature: 0.2 });
+    const images = input.images ?? [];
+    if (images.length > 1) parts.push({ text: `${images.length} photos of the same product follow (front, back, price tag); combine what they show.` });
+    for (const data of images) parts.push({ inlineData: { mimeType: "image/jpeg", data } });
+    const text = await this.generate(parts, { responseMimeType: "application/json", temperature: 0.2, ...FAST });
     let json: unknown;
     try {
       json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
@@ -82,7 +92,7 @@ purpose, form, finish, materials (ingredients for beauty and food), priceTier.
 Answer with JSON only: {"candidates":[{"brand":"...","name":"exact product name as sold","reason":"one short sentence",
 "scores":{"purpose":0.0,"form":0.0,"finish":0.0,"materials":0.0,"priceTier":0.0},
 "matches":["shared property, a few words each"],"differences":["property that differs, a few words each"]}]}`;
-    const text = await this.generate([{ text: prompt }], { responseMimeType: "application/json", temperature: 0.3 });
+    const text = await this.generate([{ text: prompt }], { responseMimeType: "application/json", temperature: 0.3, ...FAST });
     let json: unknown;
     try {
       json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
@@ -101,22 +111,45 @@ Answer with JSON only: {"candidates":[{"brand":"...","name":"exact product name 
 
   async translate(text: string, from: string, to: string): Promise<string> {
     const prompt = `Translate the following text from ${from} to ${to}. Reply with the translation only.\n\n${text}`;
-    const out = (await this.generate([{ text: prompt }], { temperature: 0 })).trim();
+    const out = (await this.generate([{ text: prompt }], { temperature: 0, ...FAST })).trim();
     if (!out) throw new AppError(502, "invalid_model_output", "Gemini returned an empty translation");
     return out;
   }
 
+  /** Japanese shop names and listing titles -> short natural English, in the same order. */
+  async toEnglish(texts: string[]): Promise<string[]> {
+    if (!texts.length) return [];
+    const prompt = `Translate each Japanese shop name or product listing title to short, natural English as a shopper would say it.
+Keep brand names in their usual English spelling (e.g. コーセー -> KOSE, マツモトキヨシ -> Matsumoto Kiyoshi). Drop promo
+filler such as おまけ付, 送料無料, 【公式】. Keep sizes. Answer with JSON only: {"en":["..."]} in the same order, same count.
+${JSON.stringify(texts)}`;
+    const text = await this.generate([{ text: prompt }], { responseMimeType: "application/json", temperature: 0, ...FAST });
+    const r = z.object({ en: z.array(z.string()) }).safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+    if (!r.success || r.data.en.length !== texts.length) throw new AppError(502, "invalid_model_output", "Translation count mismatch");
+    return r.data.en;
+  }
+
   private async generate(parts: unknown[], generationConfig: Record<string, unknown>): Promise<string> {
+    try {
+      return await this.generateWith(GEMINI_MODEL, parts, generationConfig);
+    } catch (e) {
+      if (e instanceof AppError && e.status === 429) return this.generateWith(GEMINI_FALLBACK, parts, generationConfig);
+      throw e;
+    }
+  }
+
+  private async generateWith(model: string, parts: unknown[], generationConfig: Record<string, unknown>): Promise<string> {
     const body = await fetchJson(
       this.f,
       "Gemini",
-      ENDPOINT,
+      endpoint(model),
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
         body: JSON.stringify({ contents: [{ parts }], generationConfig }),
       },
       25000,
+      [], // on a rate limit, switch model at once instead of waiting
     );
     const r = Reply.safeParse(body);
     const text = r.success ? r.data.candidates[0]?.content?.parts.map((p) => p.text ?? "").join("") : "";

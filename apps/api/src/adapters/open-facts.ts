@@ -62,6 +62,7 @@ export async function lookupBarcode(barcode: string, f: Fetcher = defaultFetch):
       confidence: 0.9,
       // Ingredients from the database are real label data, unlike model guesses.
       profile: ProductProfile.parse({ keyIngredients: splitIngredients(p?.ingredients_text) }),
+      tagPriceYen: null,
     };
   }
   return null;

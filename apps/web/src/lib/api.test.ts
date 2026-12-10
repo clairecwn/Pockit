@@ -28,11 +28,11 @@ describe("api client", () => {
     const bad = createApi({ baseUrl: "", fetchImpl: (async () => json({ nope: 1 })) as typeof fetch });
     await expect(bad.fx("JPY", "SGD")).rejects.toMatchObject({ kind: "bad-response" });
     const http = createApi({ baseUrl: "", fetchImpl: (async () => json({}, 503)) as typeof fetch });
-    await expect(http.deals()).rejects.toMatchObject({ kind: "http", status: 503 });
+    await expect(http.buysCount()).rejects.toMatchObject({ kind: "http", status: 503 });
   });
   it("surfaces the server's error message", async () => {
     const api = createApi({ baseUrl: "", fetchImpl: (async () => json({ error: { code: "x", message: "Rakuten not configured" } }, 503)) as typeof fetch });
-    await expect(api.deals()).rejects.toThrow("Rakuten not configured (503)");
+    await expect(api.buysCount()).rejects.toThrow("Rakuten not configured (503)");
   });
   it("times out slow servers", async () => {
     const slow = ((_u: string, init: RequestInit) => new Promise((_r, rej) => init.signal!.addEventListener("abort", () => rej(new DOMException("a", "AbortError"))))) as unknown as typeof fetch;

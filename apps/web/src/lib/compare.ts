@@ -39,7 +39,7 @@ export const TIER_LABEL: Record<PriceHit["matchTier"], string> = {
 /** Guess built locally when the API is unreachable or the user typed it themselves. */
 export function manualGuess(text: string, barcode: string | null = null): ProductGuess {
   const name = text.trim() || (barcode ? `Barcode ${barcode}` : "Unknown item");
-  return { brand: null, name, category: "other", attributes: [], barcode, searchQuery: name, searchQueryJa: null, confidence: 0, profile: ProductProfile.parse({}) };
+  return { brand: null, name, category: "other", attributes: [], barcode, searchQuery: name, searchQueryJa: null, confidence: 0, profile: ProductProfile.parse({}), tagPriceYen: null };
 }
 
 export function sameGuess(a: ProductGuess, b: ProductGuess): boolean {

@@ -54,7 +54,7 @@ export function HomeScreen({ version, onScan, onType, onOpen, onRate, onSettings
   return (
     <>
       <div className="topbar">
-        <span className="logo">pockit<span>.</span></span>
+        <span className="logo">pockit</span>
         <div style={{ display: "flex", gap: 8 }}>
           <RateChip className="chip" onClick={onRate} />
           <button className="icon-btn press" onClick={onSettings} aria-label="Settings">{Icon.gear}</button>
@@ -65,10 +65,9 @@ export function HomeScreen({ version, onScan, onType, onOpen, onRate, onSettings
         <img src="/mascot/wave.webp" alt="" />
         <button className="btn primary press" onClick={onScan}>{Icon.scan}Scan a product</button>
       </div>
-      <div className="tiles">
-        <button className="tile press" onClick={onScan}><span className="ic" style={{ background: "var(--sand)" }}>{Icon.barcode}</span>Barcode</button>
-        <button className="tile press" onClick={() => onType(false)}><span className="ic" style={{ background: "var(--peach)" }}>{Icon.search}</span>Search</button>
-        <button className="tile press" onClick={() => onType(true)}><span className="ic" style={{ background: "var(--good)" }}>{Icon.mic}</span>Say it</button>
+      <div className="askbar">
+        <button className="q press" onClick={() => onType(false)}>{Icon.search}<span>Search a product</span></button>
+        <button className="mic press" onClick={() => onType(true)} aria-label="Say it">{Icon.mic}</button>
       </div>
       {scans && scans.length > 0 && (
         <>
