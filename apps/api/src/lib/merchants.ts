@@ -11,7 +11,9 @@ const SG_MARKER = /\b(singapore|sg)\b|\.sg\b/i;
 export const isResale = (h: Pick<PriceHit, "shop" | "title">): boolean => RESALE_SHOP.test(h.shop) || NOT_NEW_TITLE.test(h.title);
 
 /** Japan: keep new-condition retail listings. */
-export const isJpRetail = (h: Pick<PriceHit, "shop" | "title">): boolean => !isResale(h);
+// Shops named in Arabic, Persian, Hebrew or Cyrillic script are overseas sellers, not Japanese retailers.
+const FOREIGN_SCRIPT = /[\u0590-\u08FF\u0400-\u04FF]/;
+export const isJpRetail = (h: Pick<PriceHit, "shop" | "title">): boolean => !isResale(h) && !FOREIGN_SCRIPT.test(h.shop);
 
 /** Singapore: keep new-condition listings from a known local retailer, or a seller that marks itself as Singapore. */
 export const isSgRetail = (h: Pick<PriceHit, "shop" | "title">): boolean =>

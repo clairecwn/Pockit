@@ -214,7 +214,7 @@ svg { flex: none; }
 
 .verdict { margin-top: 20px; }
 .verdict .big { font: 700 64px/1 var(--font-display); letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
-.verdict .big mark { background: none; color: inherit; padding: 0; }
+.verdict .big mark { background: linear-gradient(transparent 58%, var(--mark) 58%, var(--mark) 92%, transparent 92%); color: inherit; padding: 0 4px; margin: 0 -4px; }
 .verdict .what { display: flex; align-items: center; gap: 10px; margin-top: 6px; font: 650 20px var(--font-display); }
 .verdict .what .badge { font-size: 16px; }
 .verdict .alt { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 19px; box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 650; font-size: 14px; }
@@ -227,10 +227,10 @@ svg { flex: none; }
 .verdict .pair .round svg { width: 28px; height: 28px; }
 .verdict .pair .round.solid { background: var(--ink); }
 
-.duel { margin: 20px -16px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-.duel .side { text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px 16px; border-radius: 24px; }
-.duel .side.win { background: var(--white); box-shadow: 0 6px 24px rgb(26 25 23 / 0.10); }
-.duel .side.win .amt { font-size: 40px; font-weight: 800; }
+.duel { margin: 22px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.duel .side { text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; }
+.duel .side.win .amt { font-size: 38px; font-weight: 800; }
+.duel .side.win .amt mark { background: linear-gradient(transparent 55%, var(--mark) 55%, var(--mark) 94%, transparent 94%); color: var(--ink); padding: 0 3px; margin: 0 -3px; }
 .duel .side.lose .amt { font-weight: 550; color: var(--ink-3); }
 .duel .side.r { text-align: right; align-items: flex-end; }
 .duel .lab { font: 650 17px var(--font); color: var(--ink-2); }

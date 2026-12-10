@@ -11,6 +11,7 @@
   --line: rgb(20 18 16 / 0.12);
   --fill: rgb(20 18 16 / 0.05); /* pressed, selected */
   --red: #9a3b2e;     /* errors and delete only */
+  --mark: #c9d5e8;
   --butter: #ecdc92;  /* highlighter: the saving, the chosen shop */
   --tint-makeup: #ecdad3; --tint-skincare: #dde3d4; --tint-tech: #d9dee4; --tint-wear: #e9ddcb; --tint-other: #e6e1d8;
   --focus: #1d4ed8;

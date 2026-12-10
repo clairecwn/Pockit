@@ -105,7 +105,7 @@ async function jpHits(c: { env?: Env }, q: string, qJa: string | undefined, bran
     throw new AppError(503, "price_source_not_configured", "SERPER_API_KEY is not set on the server");
   }
   const ai = english ? gemini(c.env) : null;
-  return cached(defaultStore(), `v4:jp:${english ? "en" : "ja"}:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
+  return cached(defaultStore(), `v5:jp:${english ? "en" : "ja"}:${keyword}|${q}|${brand ?? ""}`, JP_TTL, async () => {
     const results = await Promise.allSettled(sources.map((run) => run()));
     const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");

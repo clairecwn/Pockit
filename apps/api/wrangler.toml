@@ -15,5 +15,4 @@ binding = "BUYS"
 id = "c3398958d74142ba88fb53ef222d1a58"
 
 # Every 10 minutes, refresh a few deals (the free plan allows 50 outbound calls per run).
-[triggers]
-crons = ["*/10 * * * *"]
+# Background deals refresh paused: it spends Serper credits every 10 minutes. Re-enable with: [triggers] crons = ["0 */6 * * *"]

@@ -33,6 +33,9 @@ export async function fetchJson(
     await new Promise((r) => setTimeout(r, wait + Math.random() * 300));
   }
   if (res.status === 429) throw new AppError(429, "upstream_rate_limited", `${provider} rate limit reached`);
+  if (res.status === 400 && provider === "Serper" && /credits/i.test(await res.clone().text().catch(() => ""))) {
+    throw new AppError(503, "search_quota", "Price search credits are used up");
+  }
   if (!res.ok) throw new AppError(502, "upstream_error", `${provider} returned HTTP ${res.status}`);
   try {
     return await res.json();
