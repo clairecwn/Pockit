@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePersisted } from "../lib/persist";
 import { Icon } from "../components/icons";
 import { VoiceInput } from "../components/VoiceInput";
 import { listScans } from "../lib/db";
@@ -14,7 +15,7 @@ interface Props {
 
 /** Full-screen search: type or say it, with your recent checks and popular Japan buys as one-tap suggestions. */
 export function SearchScreen({ voice, busy, onSearch, onManual, onClose }: Props) {
-  const [text, setText] = useState("");
+  const [text, setText] = usePersisted("search.text", "");
   const [recent, setRecent] = useState<string[]>([]);
   const popular = useMemo(() => cachedBuys().map((b) => `${b.brand} ${b.name}`), []);
   useEffect(() => {

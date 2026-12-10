@@ -10,11 +10,11 @@ export function unlockAudio(): void {
   void player.play().catch(() => undefined);
 }
 
-export function playWav(b64: string, onEnd: () => void): void {
+export function playWav(b64: string, onEnd: () => void, mime = "audio/wav"): void {
   if (!player) player = new Audio();
   const a = player;
   a.onended = a.onerror = () => onEnd();
-  a.src = `data:audio/wav;base64,${b64}`;
+  a.src = `data:${mime};base64,${b64}`;
   a.play().catch(onEnd);
 }
 
@@ -27,13 +27,31 @@ export const canRecord = (): boolean => typeof MediaRecorder !== "undefined" && 
 export interface Recording { stop: () => Promise<{ audio: string; mime: string } | null> }
 
 /** Starts recording the mic. `stop()` resolves with base64 audio, or null if nothing was captured. */
-export async function startRecording(): Promise<Recording> {
+export async function startRecording(onSilence?: () => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
   const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   rec.start();
+  // Stop by itself about 1.2 s after the person stops talking.
+  try {
+    const ctx = new AudioContext();
+    const an = ctx.createAnalyser();
+    an.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    let spoke = false, quiet = 0;
+    const t0 = Date.now();
+    const tick = window.setInterval(() => {
+      an.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      if (peak > 14) { spoke = true; quiet = 0; } else if (spoke) quiet += 100;
+      if ((spoke && quiet >= 1200) || Date.now() - t0 > 14000) { window.clearInterval(tick); void ctx.close().catch(() => undefined); onSilence?.(); }
+    }, 100);
+    rec.addEventListener("stop", () => { window.clearInterval(tick); void ctx.close().catch(() => undefined); });
+  } catch { /* no analyser: the person taps to stop */ }
   return {
     stop: () => new Promise((resolve) => {
       rec.onstop = async () => {

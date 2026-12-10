@@ -6,6 +6,9 @@ import { locate } from "../lib/location";
 import { shortShop } from "../lib/shops";
 import { BranchMap, type Branch } from "./BranchMap";
 
+const BOX = { sg: { lat: [1.1, 1.5], lng: [103.5, 104.15] }, jp: { lat: [24, 46], lng: [122, 146.5] } } as const;
+const inCountry = (p: { lat: number; lng: number }, c: "sg" | "jp") => p.lat >= BOX[c].lat[0] && p.lat <= BOX[c].lat[1] && p.lng >= BOX[c].lng[0] && p.lng <= BOX[c].lng[1];
+
 const memo = new Map<string, Outlet[]>();
 
 /** Start fetching a chain's branches before the map is opened. */
@@ -29,7 +32,9 @@ interface Props {
 /** Where a chain's branches are, nearest first. Your position is asked once and reused. */
 export function OutletsView({ shop, country, price, near: given, onClose }: Props) {
   const { api, update } = useApp();
-  const [me, setMe] = useState(given ?? null);
+  const [rawMe, setMe] = useState(given ?? null);
+  // A position in the wrong country would hide every branch (Singapore position, Japan chain), so ignore it there.
+  const me = rawMe && inCountry(rawMe, country) ? rawMe : null;
   const name = shortShop(shop);
   const [list, setList] = useState<Remote<Outlet[]>>(() => {
     const hit = memo.get(`${country}|${name}`);
@@ -49,12 +54,10 @@ export function OutletsView({ shop, country, price, near: given, onClose }: Prop
       api.outlets({ shop: name, country, lat: pos?.lat, lng: pos?.lng })
         .then((d) => { memo.set(key, d); if (live) setList({ state: "ok", data: d }); })
         .catch((e) => { if (live && !memo.has(key)) setList({ state: "error", message: describeError(e) }); });
-    if (country === "sg" || me) { void go(me); } else {
-      const t = window.setTimeout(() => void go(null), 4000);
-      return () => { live = false; window.clearTimeout(t); };
-    }
+    void go(me);
     return () => { live = false; };
   }, [name, country, me?.lat]);
+
 
   const branches: Branch[] = list.state === "ok" ? list.data.map((o) => ({ key: o.mapsUrl, name: o.name, address: o.address, lat: o.lat, lng: o.lng, hours: o.hoursToday, website: o.website, distanceM: o.distanceM })) : [];
   return <BranchMap me={me} branches={branches} status={list.state} message={list.state === "error" ? list.message : undefined} price={price} onClose={onClose} label={`${name} branches`} />;

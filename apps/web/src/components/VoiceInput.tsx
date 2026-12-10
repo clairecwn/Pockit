@@ -48,7 +48,7 @@ export function VoiceInput({ lang, onText, compact, autoStart, label = "Speak" }
     }
     unlockAudio();
     try {
-      rec.current = await startRecording();
+      rec.current = await startRecording(() => void finish());
       setListening(true);
       timer.current = window.setTimeout(() => void finish(), 15000);
     } catch { setError("denied"); }

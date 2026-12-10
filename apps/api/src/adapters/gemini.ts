@@ -136,7 +136,7 @@ ${JSON.stringify(texts)}`;
     try {
       return await this.generateWith(GEMINI_MODEL, parts, generationConfig);
     } catch (e) {
-      if (e instanceof AppError && e.status === 429) return this.generateWith(GEMINI_FALLBACK, parts, generationConfig);
+      if (e instanceof AppError && (e.status === 429 || e.status === 502 || e.status === 504)) return this.generateWith(GEMINI_FALLBACK, parts, generationConfig);
       throw e;
     }
   }
@@ -153,15 +153,19 @@ ${JSON.stringify(texts)}`;
 
   /** Text to speech with Gemini's TTS model; returns a 24 kHz mono WAV, base64. */
   async speak(text: string, lang: string): Promise<string> {
+    try { return await this.speakWith("gemini-3.8-flash-lite-tts", text, lang); } catch { return this.speakWith("gemini-2.5-flash-preview-tts", text, lang); }
+  }
+
+  private async speakWith(model: string, text: string, lang: string): Promise<string> {
     const body = await fetchJson(
       this.f,
       "Gemini speech",
-      endpoint("gemini-2.5-flash-preview-tts"),
+      endpoint(model),
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: lang.startsWith("ja") ? `Say naturally in Japanese: ${text}` : `Say clearly: ${text}` }] }],
+          contents: [{ parts: [{ text: text }] }],
           generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
         }),
       },

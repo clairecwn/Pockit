@@ -1,17 +1,18 @@
 import type { Category, PriceHit } from "@pockit/shared";
 import { searchShopping } from "../adapters/serper";
-import { retailerFor, retailersFor, sameChain } from "../data/sg-retailers";
+import { retailerFor, retailersFor, sameChain, SG_RETAILERS } from "../data/sg-retailers";
 import type { Fetcher } from "./http";
 import { keepRetail } from "./merchants";
 
 const ORDER = { exact: 0, "same-brand": 1, similar: 2 } as const;
 
-/** Same store first, then closest match, then shops you can walk into, then price. */
+/** Same store first, then closest match, then the brand's own shop, then other shops you can walk into, then online, by price. */
 export const rankSg = (hits: PriceHit[]): PriceHit[] =>
   [...hits].sort(
     (a, b) =>
       Number(b.sameStore) - Number(a.sameStore) ||
       ORDER[a.matchTier] - ORDER[b.matchTier] ||
+      Number(!!b.brandStore) - Number(!!a.brandStore) ||
       Number(b.storeType === "store") - Number(a.storeType === "store") ||
       a.price - b.price,
   );
@@ -26,7 +27,9 @@ export async function searchSg(
   f?: Fetcher,
 ): Promise<PriceHit[]> {
   const chain = sameChain(opts.store);
-  const targets = [...new Set([chain, ...retailersFor(opts.category, opts.chains ?? 2)].filter((r) => r !== undefined))].slice(0, 3);
+  // The brand's own shop (Apple for an AirTag, Nike for a Nike shoe) is always searched.
+  const brandChain = opts.brand ? SG_RETAILERS.find((r) => r.kind === "store" && r.match.test(opts.brand!)) : undefined;
+  const targets = [...new Set([chain, brandChain, ...retailersFor(opts.category, opts.chains ?? 2)].filter((r) => r !== undefined))].slice(0, 3);
   const base = { matchQueries: [opts.q], brand: opts.brand, country: "sg" as const };
 
   const runs = [
@@ -48,6 +51,6 @@ export async function searchSg(
   // Unrelated listings are not shown here; similar products come from their own search.
   const tagged = keepRetail("sg", unique)
     .filter((h) => h.matchTier !== "similar")
-    .map((h) => ({ ...h, sameStore: chain !== undefined && retailerFor(h.shop) === chain }));
+    .map((h) => ({ ...h, sameStore: chain !== undefined && retailerFor(h.shop) === chain, brandStore: brandChain !== undefined && retailerFor(h.shop) === brandChain }));
   return rankSg(tagged);
 }

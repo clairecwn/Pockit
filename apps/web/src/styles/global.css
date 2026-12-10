@@ -195,11 +195,12 @@ svg { flex: none; }
 .cat { flex: none; }
 
 /* ---------- result ---------- */
-.stage { padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 16px) 28px calc(var(--safe-l) + 16px); border-radius: 0 0 36px 36px; }
-.stage .topbar { display: flex; justify-content: space-between; align-items: center; min-height: 52px; }
-.stage .roundbtn { width: 48px; height: 48px; border-radius: 24px; background: var(--paper); display: grid; place-items: center; }
-.stage .roundbtn svg { width: 24px; height: 24px; }
-.stage .roundbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.stage { padding: calc(var(--safe-t) + 64px) calc(var(--safe-r) + 16px) 28px calc(var(--safe-l) + 16px); border-radius: 0 0 36px 36px; }
+.result > .topbar { position: sticky; top: 0; z-index: 8; height: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 16px) 0 calc(var(--safe-l) + 16px); pointer-events: none; }
+.result > .topbar > * { pointer-events: auto; box-shadow: 0 2px 10px rgb(26 25 23 / 0.14); }
+.result .roundbtn { width: 48px; height: 48px; border-radius: 24px; background: var(--paper); display: grid; place-items: center; }
+.result .roundbtn svg { width: 24px; height: 24px; }
+.result .roundbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .stage .photo { width: min(62vw, 250px); aspect-ratio: 1; margin: 6px auto 0; display: grid; place-items: center; }
 .stage .photo img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 .stage .photo img.cover { object-fit: cover; border-radius: 28px; mix-blend-mode: normal; }
@@ -213,7 +214,7 @@ svg { flex: none; }
 
 .verdict { margin-top: 20px; }
 .verdict .big { font: 700 64px/1 var(--font-display); letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
-.verdict .big mark { background: linear-gradient(transparent 52%, var(--butter) 52%, var(--butter) 92%, transparent 92%); color: inherit; padding: 0 4px; margin: 0 -4px; }
+.verdict .big mark { background: var(--ink); color: var(--paper); padding: 2px 16px 6px; border-radius: 20px; display: inline-block; }
 .verdict .what { display: flex; align-items: center; gap: 10px; margin-top: 6px; font: 650 20px var(--font-display); }
 .verdict .what .badge { font-size: 14px; }
 .verdict .alt { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 19px; box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 650; font-size: 14px; }
@@ -230,15 +231,10 @@ svg { flex: none; }
 .duel .lab { font: 650 15px var(--font); color: var(--ink-2); }
 .duel .amt { font: 700 34px/1.05 var(--font-display); letter-spacing: -0.04em; white-space: nowrap; }
 .duel .amt mark { background: none; color: inherit; padding: 0; }
-.duel .side.win .amt mark { background: linear-gradient(transparent 52%, var(--butter) 52%, var(--butter) 92%, transparent 92%); padding: 0 4px; margin: 0 -4px; }
+.duel .side.win .amt mark { background: var(--ink); color: var(--paper); padding: 2px 12px 5px; margin: 0 -12px; border-radius: 16px; }
+.duel .side.lose .amt mark { color: var(--ink-3); }
 .duel .loc { font: 600 15px var(--font); color: var(--ink-2); }
 .duel .add { font: 650 18px var(--font); text-decoration: underline; text-underline-offset: 3px; }
-.duel .scale { grid-column: 1 / -1; position: relative; height: 44px; margin: 6px 14px 0; }
-.duel .line { position: absolute; left: 0; right: 0; top: 14px; height: 2px; background: rgb(26 25 23 / 0.2); }
-.duel .gap { position: absolute; top: 9px; height: 12px; background: var(--butter); border-radius: 6px; transition: all 500ms var(--ease); }
-.duel .dot { position: absolute; top: 5px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink); transition: left 500ms var(--ease); }
-.duel .dot.win { background: var(--ink); }
-.duel .dot b { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); font: 700 12px var(--font); letter-spacing: 0.04em; }
 .taxrow { margin-top: 14px; }
 
 .mode { margin-top: 28px; }
@@ -274,6 +270,12 @@ img.logo { flex: none; object-fit: contain; border-radius: 6px; }
 
 /* ---------- translate ---------- */
 .tr { display: flex; flex-direction: column; min-height: calc(100dvh - var(--safe-t) - var(--tabbar) - 24px); }
+.tr .lang { font: 700 17px var(--font-display); letter-spacing: -0.01em; }
+.tr .lang.top { margin-top: 12px; }
+.tr .out .lang { color: rgb(244 241 236 / 0.7); }
+.tr .mid { display: grid; place-items: center; margin: 10px 0 -26px; position: relative; z-index: 2; }
+.tr .mid .swap { width: 52px; height: 52px; border-radius: 26px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); display: grid; place-items: center; }
+.tr .mid .swap svg { width: 22px; height: 22px; transform: rotate(90deg); }
 .tr .dir { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 8px; font: 700 17px var(--font-display); }
 .tr .dir .swap { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .tr .dir .swap svg { width: 20px; height: 20px; }
@@ -281,7 +283,8 @@ img.logo { flex: none; object-fit: contain; border-radius: 6px; }
 .tr .src textarea { width: 100%; min-height: 132px; border: 0; background: none; font: 500 26px/1.3 var(--font); resize: none; outline: 0; padding: 0; }
 .tr .acts { display: flex; gap: 10px; margin-top: 6px; }
 .tr .acts .icon-btn, .tr .acts .round { width: 52px; height: 52px; border: 1.5px solid var(--ink); border-radius: 26px; margin: 0; }
-.tr .out { flex: 1; margin-top: 18px; border-radius: 32px; background: var(--ink); color: var(--paper); padding: 22px 20px 16px; display: flex; flex-direction: column; justify-content: space-between; min-height: 200px; }
+.tr .out { flex: 1; margin-top: 0; border-radius: 32px; background: var(--ink); color: var(--paper); padding: 40px 20px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 200px; }
+.tr .out .answer { flex: 1; }
 .tr .out .answer { font: 650 30px/1.25 var(--font-display); letter-spacing: -0.02em; }
 .tr .out .answer.empty { color: rgb(244 241 236 / 0.4); }
 .tr .out .acts .round { border-color: rgb(244 241 236 / 0.5); color: var(--paper); }

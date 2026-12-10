@@ -5,6 +5,7 @@ import { ConverterScreen } from "./components/Converter";
 import { TabBar, type TabId } from "./components/TabBar";
 import { describeError } from "./lib/api";
 import { useApp } from "./lib/app-context";
+import { usePersisted } from "./lib/persist";
 import { manualGuess } from "./lib/compare";
 import { DealsScreen } from "./screens/DealsScreen";
 import { HistoryScreen, HomeScreen } from "./screens/HomeScreen";
@@ -27,12 +28,14 @@ const guessFromBuy = (b: BestBuy): ProductGuess => ({
 
 export function App() {
   const { api, online } = useApp();
-  const [tab, setTab] = useState<TabId>("home");
-  const [seen, setSeen] = useState<Set<TabId>>(new Set(["home"]));
-  const [flow, setFlow] = useState<Flow>(null);
-  const [search, setSearch] = useState<null | { voice: boolean }>(null);
+  const [tab, setTab] = usePersisted<TabId>("tab", "home");
+  const [seen, setSeen] = useState<Set<TabId>>(new Set(["home", tab]));
+  // A pull-to-refresh reopens the same product and screen instead of the home page.
+  const [flow, setFlowRaw] = usePersisted<Flow>("flow", null);
+  const setFlow = (f: Flow) => setFlowRaw(f && f.step === "result" && f.photoUrl && f.photoUrl.length > 400_000 ? { ...f, photoUrl: null } : f);
+  const [search, setSearch] = usePersisted<null | { voice: boolean }>("search", null);
   const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<null | "settings" | "history">(null);
+  const [page, setPage] = usePersisted<null | "settings" | "history">("page", null);
   const [version, setVersion] = useState(0); // bumps when a check closes so lists reload
   const locked = useRef(false);
 

@@ -1,3 +1,4 @@
+import { usePersisted } from "../lib/persist";
 import { prefetchOutlets } from "../components/OutletsView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Category, type Place, type PriceHit, type ProductGuess, type ScanLog, type SimilarItem } from "@pockit/shared";
@@ -48,7 +49,7 @@ function autoPick(hits: PriceHit[]): PriceHit | null {
   const exact = hits.filter((h) => h.matchTier === "exact");
   const pool = exact.length ? exact : hits;
   const byPrice = [...pool].sort((a, b) => a.price - b.price);
-  return pool.find((h) => h.sameStore) ?? byPrice.find((h) => h.storeType === "store") ?? byPrice[0] ?? null;
+  return pool.find((h) => h.sameStore) ?? pool.find((h) => h.brandStore) ?? byPrice.find((h) => h.storeType === "store") ?? byPrice[0] ?? null;
 }
 
 
@@ -58,15 +59,16 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
   const [guess, setGuess] = useState(existing?.userCorrectedGuess ?? existing?.guess ?? initial);
   const [searchGuess, setSearchGuess] = useState(guess);
   const startYen = existing?.jpPriceJpy ?? knownYen ?? initial.tagPriceYen;
-  const [yen, setYen] = useState(startYen != null ? String(startYen) : "");
-  const [homeText, setHomeText] = useState(existing?.homePrice != null ? String(existing.homePrice) : "");
+  const pk = `res.${initial.brand ?? ""}|${initial.name}`;
+  const [yen, setYen] = usePersisted(`${pk}.yen`, startYen != null ? String(startYen) : "");
+  const [homeText, setHomeText] = usePersisted(`${pk}.home`, existing?.homePrice != null ? String(existing.homePrice) : "");
   const [homeFrom, setHomeFrom] = useState<{ shop: string; auto: boolean } | null>(existing?.homeShop ? { shop: existing.homeShop, auto: false } : null);
   const [taxFree, setTaxFree] = useState(true);
   const [store, setStore] = useState(existing?.store ?? "");
   const [hits, setHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
   const [homeHits, setHomeHits] = useState<Remote<PriceHit[]>>({ state: "loading" });
   const [similar, setSimilar] = useState<Remote<SimilarItem[]> | null>(null);
-  const [panel, setPanel] = useState<Panel>("sg");
+  const [panel, setPanel] = usePersisted<Panel>(`${pk}.panel`, "sg");
   // The keypad only opens when the photo didn't show a price.
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [tagCam, setTagCam] = useState(false);
@@ -186,7 +188,6 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
 
   // Both prices in the home currency, for the bars.
   const jpHome = hereHome;
-  const top = Math.max(jpHome ?? 0, homePrice ?? 0) || 1;
   const jpWins = jpHome != null && homePrice != null && result.verdict === "buy-in-japan";
   const sgWins = jpHome != null && homePrice != null && result.verdict === "buy-at-home";
   const ready = jpHome != null && homePrice != null && fx != null;
@@ -203,11 +204,11 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
 
   return (
     <div className="screen result" style={{ zIndex: 35 }}>
-      <div className="stage" style={{ background: tintFor(guess.category) }}>
-        <div className="topbar">
+      <div className="topbar">
           <button className="roundbtn" onClick={onClose} aria-label="Back">{Icon.back}</button>
           <button className="roundbtn" onClick={toggleLike} aria-pressed={liked} aria-label={liked ? "Remove from saved" : "Save"}>{liked ? Icon.heartFill : Icon.heart}</button>
-        </div>
+      </div>
+      <div className="stage" style={{ background: tintFor(guess.category) }}>
         <div className="photo">
           {imageUrl || listingImage ? <ProductPic src={[imageUrl, listingImage]} alt={guess.name} /> : photoUrl ? <img className="cover" src={photoUrl} alt="" /> : <ProductPic src={null} />}
         </div>
@@ -251,23 +252,15 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
         </div>
 
         <div className="duel">
-          <button className={`side${jpWins ? " win" : ""}`} onClick={() => setSheet("yen")}>
+          <button className={`side${jpWins ? " win" : sgWins ? " lose" : ""}`} onClick={() => setSheet("yen")}>
             <span className="lab">{store ? shortShop(store) : "Japan"}</span>
             <span className="amt num">{jpHome != null ? <mark>{money(jpHome, home)}</mark> : jpYen != null ? money(jpYen, "JPY") : <span className="add">Add</span>}</span>
-            {jpYen != null && <span className="loc num">{money(jpYen, "JPY")}</span>}
+            {jpYen != null && <span className="loc num">{money(jpYen, "JPY")}{taxFree && hereHome != null && fx != null && jpYen * fx - hereHome > 0.005 ? " · tax-free" : ""}</span>}
           </button>
-          <button className={`side r${sgWins ? " win" : ""}`} onClick={() => setSheet("home")}>
+          <button className={`side r${sgWins ? " win" : jpWins ? " lose" : ""}`} onClick={() => setSheet("home")}>
             <span className="lab">Singapore</span>
             <span className="amt num">{homePrice != null ? <mark>{money(homePrice, home)}</mark> : homeHits.state === "loading" ? "…" : <span className="add">Add</span>}</span>
           </button>
-          {ready && (
-            <div className="scale" aria-hidden>
-              <i className="line" />
-              <i className="gap" style={{ left: `${Math.min(jpHome!, homePrice!) / top * 100}%`, width: `${Math.abs(jpHome! - homePrice!) / top * 100}%` }} />
-              <i className={`dot${jpWins ? " win" : ""}`} style={{ left: `${(jpHome! / top) * 100}%` }}><b>JP</b></i>
-              <i className={`dot${sgWins ? " win" : ""}`} style={{ left: `${(homePrice! / top) * 100}%` }}><b>SG</b></i>
-            </div>
-          )}
         </div>
         {jpYen != null && <div className="taxrow"><Toggle on={taxFree} onChange={setTaxFree}>Tax-free</Toggle></div>}
 

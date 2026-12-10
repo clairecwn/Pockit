@@ -5,6 +5,7 @@ import { VoiceInput } from "../components/VoiceInput";
 import { playWav, stopPlaying, unlockAudio } from "../lib/voice";
 import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
+import { usePersisted } from "../lib/persist";
 import { recognizeText } from "../lib/ocr";
 
 const canSpeak = typeof speechSynthesis !== "undefined";
@@ -12,9 +13,9 @@ const canSpeak = typeof speechSynthesis !== "undefined";
 /** Translates as you type or speak, reads the answer aloud, and reads labels from a photo. */
 export function TranslateScreen() {
   const { api } = useApp();
-  const [jaToEn, setJaToEn] = useState(true);
+  const [jaToEn, setJaToEn] = usePersisted("tr.jaToEn", false);
   const [camera, setCamera] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = usePersisted("tr.text", "");
   const [out, setOut] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,25 +29,18 @@ export function TranslateScreen() {
   const speak = (t: string, lang: string) => {
     if (!t) return;
     unlockAudio();
-    const tag = lang === "ja" ? "ja-JP" : "en-US";
-    const done = () => setTalking(false);
-    const server = () => api.speak(t, lang).then((r) => playWav(r.wav, done)).catch(done);
     setTalking(true);
-    if (!canSpeak) return void server();
-    // iPhone: speak straight from the tap, no cancel() first, and fall back to the server voice if nothing starts.
-    const synth = speechSynthesis;
-    if (synth.speaking || synth.pending) synth.cancel();
-    synth.resume();
-    const u = new SpeechSynthesisUtterance(t);
-    u.lang = tag;
-    const voice = synth.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase() === tag.toLowerCase()) ?? synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
-    if (voice) u.voice = voice;
-    let started = false;
-    u.onstart = () => { started = true; };
-    u.onend = done;
-    u.onerror = () => { if (!started) void server(); else done(); };
-    synth.speak(u);
-    window.setTimeout(() => { if (!started && !synth.speaking) { synth.cancel(); void server(); } }, 1500);
+    const done = () => setTalking(false);
+    const native = () => {
+      if (!canSpeak) return done();
+      const synth = speechSynthesis;
+      synth.cancel(); synth.resume();
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = lang === "ja" ? "ja-JP" : "en-US";
+      u.onend = u.onerror = done;
+      synth.speak(u);
+    };
+    api.speak(t, lang).then((r) => playWav(r.wav, done, r.mime)).catch(native);
   };
   const hush = () => { stopPlaying(); if (canSpeak) speechSynthesis.cancel(); setTalking(false); };
 
@@ -94,11 +88,7 @@ export function TranslateScreen() {
 
   return (
     <div className="tr">
-      <div className="dir">
-        <span>{jaToEn ? "日本語" : "English"}</span>
-        <button className="swap" onClick={swap} aria-label="Swap languages">{Icon.convert}</button>
-        <span>{jaToEn ? "English" : "日本語"}</span>
-      </div>
+      <div className="lang top">{jaToEn ? "日本語" : "English"}</div>
       <div className="src">
         <textarea lang={from} value={text} onChange={(e) => { viaVoice.current = false; setText(e.target.value); }} placeholder="…" aria-label="Text to translate" />
         <div className="acts">
@@ -107,7 +97,9 @@ export function TranslateScreen() {
           {text && <button className="round" onClick={() => setText("")} aria-label="Clear">{Icon.close}</button>}
         </div>
       </div>
+      <div className="mid"><button className="swap" onClick={swap} aria-label="Swap languages">{Icon.convert}</button></div>
       <div className="out" aria-live="polite">
+        <div className="lang">{jaToEn ? "English" : "日本語"}</div>
         {error ? <p className="answer">{error}</p> : <p lang={to} className={`answer${out ? "" : " empty"}`}>{out || (status ? "…" : "")}</p>}
         <div className="acts">
           <button className={`round${talking ? " on" : ""}`} disabled={!out} onClick={() => (talking ? hush() : speak(out, to))} aria-label={talking ? "Stop" : "Read aloud"}>{talking ? Icon.stop : Icon.speaker}</button>

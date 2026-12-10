@@ -48,6 +48,7 @@ export const PriceHit = z.object({
   matchTier: z.enum(["exact", "same-brand", "similar"]),
   storeType: z.enum(["store", "online"]).nullable().default(null), // store: chain with physical shops in that country
   sameStore: z.boolean().default(false), // same chain as the shop the user is standing in
+  brandStore: z.boolean().optional(), // the brand's own shop (Apple for an AirTag)
 });
 export type PriceHit = z.infer<typeof PriceHit>;
 
@@ -77,7 +78,7 @@ export const TranslateResponse = z.object({ text: z.string() });
 export const TranscribeRequest = z.object({ audio: z.string().min(1).max(4_000_000), mime: z.string().max(60), lang: z.string().max(12) });
 export const SpeakRequest = z.object({ text: z.string().min(1).max(600), lang: z.string().max(12) });
 export const TranscribeResponse = z.object({ text: z.string() });
-export const SpeakResponse = z.object({ wav: z.string() });
+export const SpeakResponse = z.object({ wav: z.string(), mime: z.string().default("audio/wav") });
 
 /** Where the user was, rounded to about 100 m so history never holds an exact position. */
 export const Place = z.object({ area: z.string(), lat: z.number(), lng: z.number() });

@@ -62,7 +62,7 @@ function drawScaled(source: CanvasImageSource, w: number, h: number, maxSide: nu
 }
 
 /** Grab the current frame as a JPEG scaled to fit the API's ~1MB limit. */
-export function captureJpeg(video: HTMLVideoElement, maxSide = 1024, quality = 0.7): { base64: string; blob: Promise<Blob> } {
+export function captureJpeg(video: HTMLVideoElement, maxSide = 800, quality = 0.65): { base64: string; blob: Promise<Blob> } {
   const c = drawScaled(video, video.videoWidth, video.videoHeight, maxSide);
   const base64 = c.toDataURL("image/jpeg", quality).split(",")[1] ?? "";
   const blob = new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("capture failed"))), "image/jpeg", 0.85));
@@ -70,7 +70,7 @@ export function captureJpeg(video: HTMLVideoElement, maxSide = 1024, quality = 0
 }
 
 /** A photo picked from the library, scaled the same way as a camera frame. */
-export async function imageFileToJpeg(file: File, maxSide = 1024, quality = 0.7): Promise<{ base64: string; blob: Promise<Blob> }> {
+export async function imageFileToJpeg(file: File, maxSide = 800, quality = 0.65): Promise<{ base64: string; blob: Promise<Blob> }> {
   const bmp = await createImageBitmap(file);
   const c = drawScaled(bmp, bmp.width, bmp.height, maxSide);
   bmp.close();
