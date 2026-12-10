@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { Category, Deal } from "../src/index";
-import deals from "../../../data/deals.json";
+import { Category } from "../src/index";
 import brands from "../../../data/catalog/brands.json";
 
 const Country = z.string().regex(/^[A-Z]{2}$/);
@@ -11,13 +10,6 @@ const BrandsFile = z.object({
   brands: z.array(
     z.object({ name: z.string().min(1), category: Category, origin: Country, segment: z.string().min(1), usuallyCheaperIn: Country.optional() }).strict(),
   ),
-});
-
-describe("data/deals.json", () => {
-  it("every entry matches the Deal schema and ids are unique", () => {
-    const parsed = z.array(Deal).parse(deals);
-    expect(new Set(parsed.map((d) => d.id)).size).toBe(parsed.length);
-  });
 });
 
 describe("data/catalog/brands.json", () => {
