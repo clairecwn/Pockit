@@ -7,7 +7,7 @@ body {
   -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
-#root { position: fixed; inset: 0; }
+#root { position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100dvh; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { -webkit-user-select: none; user-select: none; touch-action: manipulation; cursor: pointer; background: none; border: 0; padding: 0; }
 button:disabled { cursor: default; opacity: 0.4; }
@@ -224,15 +224,21 @@ svg { flex: none; }
 .verdict .pair .round svg { width: 28px; height: 28px; }
 .verdict .pair .round.solid { background: var(--ink); }
 
-.bars { margin-top: 24px; display: flex; flex-direction: column; gap: 18px; }
-.bars .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; width: 100%; text-align: left; row-gap: 8px; }
-.bars .lab { font: 650 16px var(--font); }
-.bars .amt { font: 700 28px var(--font-display); letter-spacing: -0.03em; text-align: right; }
-.bars .amt small { font: 600 15px var(--font); margin-right: 8px; color: var(--ink-2); letter-spacing: 0; }
-.bars .track { grid-column: 1 / -1; height: 12px; border-radius: 6px; background: var(--fill); overflow: hidden; }
-.bars .fill { display: block; height: 100%; border-radius: 6px; background: rgb(26 25 23 / 0.28); transition: width 500ms var(--ease); }
-.bars .fill.win { background: var(--ink); }
-.bars .add { font: 650 18px var(--font); text-decoration: underline; text-underline-offset: 3px; }
+.duel { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.duel .side { text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.duel .side.r { text-align: right; align-items: flex-end; }
+.duel .lab { font: 650 15px var(--font); color: var(--ink-2); }
+.duel .amt { font: 700 34px/1.05 var(--font-display); letter-spacing: -0.04em; white-space: nowrap; }
+.duel .amt mark { background: none; color: inherit; padding: 0; }
+.duel .side.win .amt mark { background: linear-gradient(transparent 52%, var(--butter) 52%, var(--butter) 92%, transparent 92%); padding: 0 4px; margin: 0 -4px; }
+.duel .loc { font: 600 15px var(--font); color: var(--ink-2); }
+.duel .add { font: 650 18px var(--font); text-decoration: underline; text-underline-offset: 3px; }
+.duel .scale { grid-column: 1 / -1; position: relative; height: 44px; margin: 6px 14px 0; }
+.duel .line { position: absolute; left: 0; right: 0; top: 14px; height: 2px; background: rgb(26 25 23 / 0.2); }
+.duel .gap { position: absolute; top: 9px; height: 12px; background: var(--butter); border-radius: 6px; transition: all 500ms var(--ease); }
+.duel .dot { position: absolute; top: 5px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink); transition: left 500ms var(--ease); }
+.duel .dot.win { background: var(--ink); }
+.duel .dot b { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); font: 700 12px var(--font); letter-spacing: 0.04em; }
 .taxrow { margin-top: 14px; }
 
 .mode { margin-top: 28px; }

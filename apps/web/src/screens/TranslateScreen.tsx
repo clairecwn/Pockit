@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CameraView } from "../components/CameraView";
 import { Icon } from "../components/icons";
 import { VoiceInput } from "../components/VoiceInput";
+import { playWav, stopPlaying, unlockAudio } from "../lib/voice";
 import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
 import { recognizeText } from "../lib/ocr";
@@ -25,14 +26,29 @@ export function TranslateScreen() {
   const cache = useRef(new Map<string, string>());
 
   const speak = (t: string, lang: string) => {
-    if (!canSpeak || !t) return;
-    speechSynthesis.cancel();
+    if (!t) return;
+    unlockAudio();
+    const tag = lang === "ja" ? "ja-JP" : "en-US";
+    const done = () => setTalking(false);
+    const server = () => api.speak(t, lang).then((r) => playWav(r.wav, done)).catch(done);
+    setTalking(true);
+    if (!canSpeak) return void server();
+    // iPhone: speak straight from the tap, no cancel() first, and fall back to the server voice if nothing starts.
+    const synth = speechSynthesis;
+    if (synth.speaking || synth.pending) synth.cancel();
+    synth.resume();
     const u = new SpeechSynthesisUtterance(t);
-    u.lang = lang === "ja" ? "ja-JP" : "en-US";
-    u.onstart = () => setTalking(true);
-    u.onend = u.onerror = () => setTalking(false);
-    speechSynthesis.speak(u);
+    u.lang = tag;
+    const voice = synth.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase() === tag.toLowerCase()) ?? synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+    if (voice) u.voice = voice;
+    let started = false;
+    u.onstart = () => { started = true; };
+    u.onend = done;
+    u.onerror = () => { if (!started) void server(); else done(); };
+    synth.speak(u);
+    window.setTimeout(() => { if (!started && !synth.speaking) { synth.cancel(); void server(); } }, 1500);
   };
+  const hush = () => { stopPlaying(); if (canSpeak) speechSynthesis.cancel(); setTalking(false); };
 
   useEffect(() => {
     const input = text.trim();
@@ -94,7 +110,7 @@ export function TranslateScreen() {
       <div className="out" aria-live="polite">
         {error ? <p className="answer">{error}</p> : <p lang={to} className={`answer${out ? "" : " empty"}`}>{out || (status ? "…" : "")}</p>}
         <div className="acts">
-          <button className={`round${talking ? " on" : ""}`} disabled={!out || !canSpeak} onClick={() => (talking ? (speechSynthesis.cancel(), setTalking(false)) : speak(out, to))} aria-label={talking ? "Stop" : "Read aloud"}>{talking ? Icon.stop : Icon.speaker}</button>
+          <button className={`round${talking ? " on" : ""}`} disabled={!out} onClick={() => (talking ? hush() : speak(out, to))} aria-label={talking ? "Stop" : "Read aloud"}>{talking ? Icon.stop : Icon.speaker}</button>
           <button className={`round${copied ? " on" : ""}`} disabled={!out} onClick={copy} aria-label="Copy">{copied ? Icon.check : Icon.copy}</button>
         </div>
       </div>

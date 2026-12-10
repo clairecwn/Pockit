@@ -1,10 +1,11 @@
+const SYMBOL: Record<string, string> = { JPY: "¥", SGD: "S$", USD: "US$", EUR: "€", GBP: "£", KRW: "₩", AUD: "A$", CNY: "CN¥", HKD: "HK$", MYR: "RM", THB: "฿" };
+
+/** Compact money: ¥1,320 and S$17.43, the same on every phone. */
 export function money(amount: number, currency: string): string {
   const digits = currency === "JPY" || currency === "KRW" || currency === "IDR" ? 0 : 2;
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
-  } catch {
-    return `${amount.toFixed(digits)} ${currency}`;
-  }
+  const n = amount.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const sym = SYMBOL[currency];
+  return sym ? `${sym}${n}` : `${currency} ${n}`;
 }
 
 /** Parse a user-typed number; accepts comma thousands separators and full-width digits. */

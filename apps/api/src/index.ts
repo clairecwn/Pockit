@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { Category, ENDPOINTS, IdentifyRequest, NearbyQuery, OutletsQuery, SimilarRequest, similarityScore, TranslateRequest, type BestBuy, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
+import { Category, ENDPOINTS, IdentifyRequest, NearbyQuery, OutletsQuery, SimilarRequest, similarityScore, SpeakRequest, TranscribeRequest, TranslateRequest, type BestBuy, type PriceHit, type ProductGuess, type SimilarItem } from "@pockit/shared";
 import { GeminiClient } from "./adapters/gemini";
 import { lookupBarcode } from "./adapters/open-facts";
 import { searchRakuten } from "./adapters/rakuten";
@@ -211,6 +211,20 @@ app.post(ENDPOINTS.translate, async (c) => {
     if (!ai) throw e;
     return c.json({ text: await ai.translate(text, from, to) });
   }
+});
+
+app.post(ENDPOINTS.transcribe, async (c) => {
+  const { audio, mime, lang } = parseOrThrow(TranscribeRequest, await readJson(c.req.raw));
+  const ai = gemini(c.env);
+  if (!ai) throw new AppError(503, "unavailable", "Speech is not set up");
+  return c.json({ text: await ai.transcribe(audio, mime, lang) });
+});
+
+app.post(ENDPOINTS.speak, async (c) => {
+  const { text, lang } = parseOrThrow(SpeakRequest, await readJson(c.req.raw));
+  const ai = gemini(c.env);
+  if (!ai) throw new AppError(503, "unavailable", "Speech is not set up");
+  return c.json({ wav: await ai.speak(text, lang) });
 });
 
 app.get(ENDPOINTS.outlets, async (c) => {

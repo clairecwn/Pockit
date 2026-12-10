@@ -1,3 +1,4 @@
+import { prefetchOutlets } from "../components/OutletsView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Category, type Place, type PriceHit, type ProductGuess, type ScanLog, type SimilarItem } from "@pockit/shared";
 import { CameraView } from "../components/CameraView";
@@ -193,6 +194,13 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
   const sgTiles = homeHits.state === "ok" ? dedupe(homeHits.data.map((h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: h.currency, walkIn: h.storeType === "store", href: h.url }))) : [];
   const jpTiles = hits.state === "ok" ? dedupe(hits.data.map((h) => ({ key: h.url + h.shop + h.price, shop: h.shop, price: h.price, currency: "JPY", walkIn: h.storeType === "store", href: h.url }))) : [];
 
+  // Warm the branch map while the person reads the price: library, style and the first few shops' branches.
+  useEffect(() => {
+    if (!sgTiles.length) return;
+    void import("maplibre-gl"); void import("maplibre-gl/dist/maplibre-gl.css");
+    sgTiles.filter((t) => t.walkIn).slice(0, 3).forEach((t) => prefetchOutlets(api, t.shop, "sg"));
+  }, [homeHits.state]);
+
   return (
     <div className="screen result" style={{ zIndex: 35 }}>
       <div className="stage" style={{ background: tintFor(guess.category) }}>
@@ -242,17 +250,24 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
           )}
         </div>
 
-        <div className="bars">
-          <button className="row" onClick={() => setSheet("yen")}>
+        <div className="duel">
+          <button className={`side${jpWins ? " win" : ""}`} onClick={() => setSheet("yen")}>
             <span className="lab">{store ? shortShop(store) : "Japan"}</span>
-            <span className="amt num">{jpYen != null ? <>{hereHome != null && <small>{money(hereHome, home)}</small>}{money(jpYen, "JPY")}</> : <span className="add">Add</span>}</span>
-            <span className="track"><i className={`fill${jpWins ? " win" : ""}`} style={{ width: `${jpHome != null ? (jpHome / top) * 100 : 0}%` }} /></span>
+            <span className="amt num">{jpHome != null ? <mark>{money(jpHome, home)}</mark> : jpYen != null ? money(jpYen, "JPY") : <span className="add">Add</span>}</span>
+            {jpYen != null && <span className="loc num">{money(jpYen, "JPY")}</span>}
           </button>
-          <button className="row" onClick={() => setSheet("home")}>
+          <button className={`side r${sgWins ? " win" : ""}`} onClick={() => setSheet("home")}>
             <span className="lab">Singapore</span>
-            <span className="amt num">{homePrice != null ? money(homePrice, home) : homeHits.state === "loading" ? "…" : <span className="add">Add</span>}</span>
-            <span className="track"><i className={`fill${sgWins ? " win" : ""}`} style={{ width: `${homePrice != null ? (homePrice / top) * 100 : 0}%` }} /></span>
+            <span className="amt num">{homePrice != null ? <mark>{money(homePrice, home)}</mark> : homeHits.state === "loading" ? "…" : <span className="add">Add</span>}</span>
           </button>
+          {ready && (
+            <div className="scale" aria-hidden>
+              <i className="line" />
+              <i className="gap" style={{ left: `${Math.min(jpHome!, homePrice!) / top * 100}%`, width: `${Math.abs(jpHome! - homePrice!) / top * 100}%` }} />
+              <i className={`dot${jpWins ? " win" : ""}`} style={{ left: `${(jpHome! / top) * 100}%` }}><b>JP</b></i>
+              <i className={`dot${sgWins ? " win" : ""}`} style={{ left: `${(homePrice! / top) * 100}%` }}><b>SG</b></i>
+            </div>
+          )}
         </div>
         {jpYen != null && <div className="taxrow"><Toggle on={taxFree} onChange={setTaxFree}>Tax-free</Toggle></div>}
 

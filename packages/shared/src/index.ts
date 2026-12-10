@@ -74,6 +74,10 @@ export type FxRate = z.infer<typeof FxRate>;
 
 export const TranslateRequest = z.object({ text: z.string().min(1).max(2000), from: z.string(), to: z.string() });
 export const TranslateResponse = z.object({ text: z.string() });
+export const TranscribeRequest = z.object({ audio: z.string().min(1).max(4_000_000), mime: z.string().max(60), lang: z.string().max(12) });
+export const SpeakRequest = z.object({ text: z.string().min(1).max(600), lang: z.string().max(12) });
+export const TranscribeResponse = z.object({ text: z.string() });
+export const SpeakResponse = z.object({ wav: z.string() });
 
 /** Where the user was, rounded to about 100 m so history never holds an exact position. */
 export const Place = z.object({ area: z.string(), lat: z.number(), lng: z.number() });
@@ -143,7 +147,7 @@ export function computeVerdict(opts: { jpPrice: number; homePrice: number; taxFr
   return { effectiveJpPrice, saving, verdict } as const;
 }
 
-export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", nearby: "/api/nearby", outlets: "/api/outlets", productImage: "/api/product-image", buys: "/api/buys" } as const;
+export const ENDPOINTS = { identify: "/api/identify", jpPrices: "/api/jp-prices", sgPrices: "/api/sg-prices", similar: "/api/similar", sgLinks: "/api/sg-links", fx: "/api/fx", translate: "/api/translate", nearby: "/api/nearby", outlets: "/api/outlets", productImage: "/api/product-image", buys: "/api/buys", transcribe: "/api/transcribe", speak: "/api/speak" } as const;
 
 /** Per-property similarity, each 0 to 1, as judged against the scanned product's profile. */
 export const SimilarityScores = z.object({

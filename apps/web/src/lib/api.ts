@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BestBuy, ENDPOINTS, FxRate, NearbyShop, Outlet, PriceHit, ProductGuess, ProductImage, SimilarItem, StoreLink, TranslateResponse, type IdentifyRequest, type SimilarRequest } from "@pockit/shared";
+import { BestBuy, ENDPOINTS, FxRate, NearbyShop, Outlet, PriceHit, ProductGuess, ProductImage, SimilarItem, StoreLink, SpeakResponse, TranscribeResponse, TranslateResponse, type IdentifyRequest, type SimilarRequest } from "@pockit/shared";
 
 export class ApiError extends Error {
   constructor(readonly kind: "offline" | "timeout" | "http" | "bad-response", message: string, readonly status?: number) {
@@ -56,6 +56,8 @@ export function createApi({ baseUrl, fetchImpl, timeoutMs = 12000 }: ApiOptions)
     similar: (req: SimilarRequest) => request(ENDPOINTS.similar, z.array(SimilarItem), postJson(req)),
     sgLinks: (q: { query: string; category?: string }) => request(ENDPOINTS.sgLinks, z.array(StoreLink), undefined, { q: q.query, category: q.category }),
     fx: (from: string, to: string) => request(ENDPOINTS.fx, FxRate, undefined, { from, to }),
+    transcribe: (audio: string, mime: string, lang: string) => request(ENDPOINTS.transcribe, TranscribeResponse, postJson({ audio, mime, lang })),
+    speak: (text: string, lang: string) => request(ENDPOINTS.speak, SpeakResponse, postJson({ text, lang })),
     translate: (text: string, from: string, to: string) => request(ENDPOINTS.translate, TranslateResponse, postJson({ text, from, to })),
     productImage: (q: string) => request(ENDPOINTS.productImage, ProductImage, undefined, { q }),
     outlets: (q: { shop: string; country: "sg" | "jp"; lat?: number; lng?: number }) =>

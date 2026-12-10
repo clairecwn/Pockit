@@ -141,6 +141,39 @@ ${JSON.stringify(texts)}`;
     }
   }
 
+  /** Speech to text. Returns just the words spoken, in the language they were said in. */
+  async transcribe(audio: string, mime: string, lang: string): Promise<string> {
+    const hint = lang.startsWith("ja") ? "Japanese" : "English";
+    const text = await this.generate(
+      [{ inlineData: { mimeType: mime, data: audio } }, { text: `Transcribe this ${hint} speech exactly. Reply with only the words spoken, nothing else. If there is no speech, reply with an empty line.` }],
+      FAST,
+    );
+    return text.trim();
+  }
+
+  /** Text to speech with Gemini's TTS model; returns a 24 kHz mono WAV, base64. */
+  async speak(text: string, lang: string): Promise<string> {
+    const body = await fetchJson(
+      this.f,
+      "Gemini speech",
+      endpoint("gemini-2.5-flash-preview-tts"),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: lang.startsWith("ja") ? `Say naturally in Japanese: ${text}` : `Say clearly: ${text}` }] }],
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
+        }),
+      },
+      25000,
+      [],
+    );
+    const r = z.object({ candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ inlineData: z.object({ data: z.string() }).optional() })) }) })) }).safeParse(body);
+    const pcm = r.success ? r.data.candidates[0]?.content.parts.find((p) => p.inlineData)?.inlineData?.data : undefined;
+    if (!pcm) throw new AppError(502, "invalid_model_output", "Gemini returned no audio");
+    return wavFromPcm(pcm);
+  }
+
   private async generateWith(model: string, parts: unknown[], generationConfig: Record<string, unknown>): Promise<string> {
     const body = await fetchJson(
       this.f,
@@ -159,4 +192,20 @@ ${JSON.stringify(texts)}`;
     if (!text) throw new AppError(502, "invalid_model_output", "Gemini returned no content");
     return text;
   }
+}
+
+/** Wrap raw 16-bit 24 kHz mono PCM (base64) in a WAV header so any browser can play it. */
+function wavFromPcm(b64: string): string {
+  const pcm = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const h = new DataView(new ArrayBuffer(44));
+  const w = (o: number, t: string) => [...t].forEach((c, k) => h.setUint8(o + k, c.charCodeAt(0)));
+  w(0, "RIFF"); h.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt ");
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, 24000, true); h.setUint32(28, 48000, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true);
+  w(36, "data"); h.setUint32(40, pcm.length, true);
+  const out = new Uint8Array(44 + pcm.length);
+  out.set(new Uint8Array(h.buffer), 0); out.set(pcm, 44);
+  let bin = "";
+  for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode(...out.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
