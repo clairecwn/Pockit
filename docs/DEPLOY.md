@@ -49,7 +49,7 @@ cd /path/to/Pockit                         # repo root
 VITE_API_URL=https://pockit-api.<your-subdomain>.workers.dev npm run build -w apps/web
 npx wrangler pages deploy apps/web/dist --project-name pockit-web
 ```
-On first run, accept creating the project; use `main` as the production branch if asked. The output URL looks like `https://pockit-web.pages.dev`. Re-run both commands to update.
+On first run, accept creating the project; use `main` as the production branch if asked. The output URL looks like `https://getpockit.pages.dev`. Re-run both commands to update.
 
 **Option B: connect Git (auto-deploys on push)**
 1. Push the repo to GitHub. In the Cloudflare dashboard go to Workers & Pages, Create, Pages, Connect to Git (the menu wording changes; **unverified**).
@@ -62,7 +62,7 @@ You can also change the API URL later in the app's Settings, without rebuilding.
 
 ## 4. Lock CORS to your web app
 
-1. Edit `apps/api/wrangler.toml`: set `ALLOWED_ORIGIN = "https://pockit-web.pages.dev"` (your real origin, no trailing slash; comma-separate several).
+1. Edit `apps/api/wrangler.toml`: set `ALLOWED_ORIGIN = "https://getpockit.pages.dev"` (your real origin, no trailing slash; comma-separate several).
 2. `cd apps/api && npx wrangler deploy`.
 3. Open the web app and run a lookup. If the browser console shows a CORS error, the origin string does not match exactly.
 
