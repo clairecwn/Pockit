@@ -23,6 +23,7 @@ interface Props {
  */
 export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status, busy }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<CameraError | null>(null);
   const [shown, setShown] = useState(false); // hidden until frames arrive at their final size
@@ -32,22 +33,42 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
   onBarcodeRef.current = onBarcode;
   const wantsBarcode = Boolean(onBarcode);
 
+  // The picture is painted onto a full-screen canvas, so the live video element can never show up
+  // at a smaller size or another shape while the phone settles its first frames.
   useEffect(() => {
     let stopScan: (() => void) | undefined;
     let cancelled = false;
-    let settle: ReturnType<typeof setTimeout> | undefined;
+    let raf = 0;
     const v = videoRef.current!;
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d", { alpha: false })!;
     setError(null);
-    // Reveal once the picture has stopped changing size: phones often send a first frame in another shape.
-    const onResize = () => { clearTimeout(settle); settle = setTimeout(() => !cancelled && setShown(true), 120); };
-    v.addEventListener("resize", onResize);
-    v.addEventListener("loadeddata", onResize);
+    const fit = () => {
+      const d = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(window.innerWidth * d);
+      canvas.height = Math.round(window.innerHeight * d);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    let painted = 0;
+    const paint = () => {
+      if (cancelled) return;
+      if (v.videoWidth && v.videoHeight && v.readyState >= 2) {
+        const cw = canvas.width, ch = canvas.height;
+        const scale = Math.max(cw / v.videoWidth, ch / v.videoHeight); // cover
+        const sw = cw / scale, sh = ch / scale;
+        ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, cw, ch);
+        if (++painted === 3) setShown(true);
+      }
+      const rvfc = (v as { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+      if (rvfc) rvfc.call(v, paint); else raf = requestAnimationFrame(paint);
+    };
     openCamera()
       .then(async (s) => {
         if (cancelled) return;
         v.srcObject = s;
         await v.play().catch(() => undefined);
-        if (v.videoWidth) onResize();
+        paint();
         if (!wantsBarcode) return;
         const { createBarcodeScanner } = await import("../lib/barcode");
         if (!cancelled) stopScan = createBarcodeScanner().start(v, (c) => {
@@ -58,9 +79,8 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
       .catch((e) => !cancelled && setError(e instanceof CameraError ? e : new CameraError("failed", "The camera could not start.")));
     return () => {
       cancelled = true;
-      clearTimeout(settle);
-      v.removeEventListener("resize", onResize);
-      v.removeEventListener("loadeddata", onResize);
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", fit);
       stopScan?.();
       v.srcObject = null;
       parkCamera();
@@ -87,7 +107,8 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
 
   return (
     <div className="cam" role="region" aria-label="Camera">
-      <video ref={videoRef} playsInline muted autoPlay aria-hidden className={shown ? "on" : undefined} />
+      <video ref={videoRef} playsInline muted autoPlay aria-hidden />
+      <canvas ref={canvasRef} className={shown ? "on" : undefined} aria-hidden />
       {error && (
         <div className="blocked">
           <strong>{error.kind === "denied" ? "Camera is blocked" : "Camera unavailable"}</strong>
@@ -99,7 +120,7 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
       <div className="bar">
         <button className="round" onClick={onClose} aria-label="Close camera">{Icon.close}</button>
         {shots.length > 0 && !busy && (
-          <button className="done" onClick={() => onDone?.(shots)}>Done</button>
+          <button className="done" onClick={() => onDone?.(shots)} aria-label="Compare">{Icon.check}</button>
         )}
       </div>
       {hint && <p className="hint" role="status">{hint}</p>}

@@ -6,7 +6,9 @@ import { useApp } from "../lib/app-context";
 import { describeError } from "../lib/api";
 import { recognizeText } from "../lib/ocr";
 
-/** Translates as you type (after a short pause), from speech, or from a photo of a label. */
+const canSpeak = typeof speechSynthesis !== "undefined";
+
+/** Translates as you type or speak, reads the answer aloud, and reads labels from a photo. */
 export function TranslateScreen() {
   const { api } = useApp();
   const [jaToEn, setJaToEn] = useState(true);
@@ -15,56 +17,88 @@ export function TranslateScreen() {
   const [out, setOut] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [talking, setTalking] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [from, to] = jaToEn ? ["ja", "en"] : ["en", "ja"];
   const seq = useRef(0);
+  const viaVoice = useRef(false);
+  const cache = useRef(new Map<string, string>());
+
+  const speak = (t: string, lang: string) => {
+    if (!canSpeak || !t) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = lang === "ja" ? "ja-JP" : "en-US";
+    u.onstart = () => setTalking(true);
+    u.onend = u.onerror = () => setTalking(false);
+    speechSynthesis.speak(u);
+  };
 
   useEffect(() => {
     const input = text.trim();
-    if (!input) { setOut(""); setError(null); return; }
+    if (!input) { setOut(""); setError(null); setStatus(null); return; }
+    const key = `${from}|${input}`;
+    const hit = cache.current.get(key);
+    if (hit) { setOut(hit); return; }
     const n = ++seq.current;
     const t = setTimeout(() => {
-      setStatus("Translating");
+      setStatus("…");
       api.translate(input.slice(0, 2000), from, to)
-        .then((r) => { if (n === seq.current) { setOut(r.text); setError(null); } })
-        .catch((e) => n === seq.current && setError(`${describeError(e)} Keep typing or try again.`))
+        .then((r) => {
+          if (n !== seq.current) return;
+          cache.current.set(key, r.text);
+          setOut(r.text);
+          setError(null);
+          if (viaVoice.current) { viaVoice.current = false; speak(r.text, to); }
+        })
+        .catch((e) => n === seq.current && setError(describeError(e)))
         .finally(() => n === seq.current && setStatus(null));
-    }, 450);
+    }, 250);
     return () => clearTimeout(t);
   }, [text, from, to, api]);
+
+  useEffect(() => () => { if (canSpeak) speechSynthesis.cancel(); }, []);
 
   async function onPhoto(blob: Promise<Blob>) {
     setCamera(false);
     setError(null);
-    setStatus("Reading text");
+    setStatus("…");
     try {
-      const read = await recognizeText(await blob, (p) => setStatus(`Reading text ${Math.round(p * 100)}%`));
-      if (!read) setError("No text found. Get closer and hold steady.");
+      const read = await recognizeText(await blob, (p) => setStatus(`${Math.round(p * 100)}%`));
+      if (!read) setError("No text found");
       setText(read);
     } catch {
-      setError("Couldn't read the photo. The first read needs a connection to download Japanese.");
+      setError("Couldn't read the photo");
     } finally {
       setStatus(null);
     }
   }
+  const copy = () => { void navigator.clipboard?.writeText(out); setCopied(true); setTimeout(() => setCopied(false), 1200); };
+  const swap = () => { setJaToEn((v) => !v); setText(out); setOut(text); };
 
   return (
-    <>
-      <h1 className="title">Translate</h1>
-      <button className="direction" onClick={() => { setJaToEn((v) => !v); setText(out); setOut(text); }} aria-label="Switch direction">
-        <span>{jaToEn ? "Japanese" : "English"}</span>{Icon.arrow}<span>{jaToEn ? "English" : "Japanese"}</span>
-      </button>
-      <textarea className="tinput" lang={from} value={text} onChange={(e) => setText(e.target.value)} placeholder={jaToEn ? "Type or paste Japanese" : "Type English"} aria-label="Text to translate" />
-      <div className="tools">
-        <button className="tool" onClick={() => setCamera(true)}>{Icon.camera}Photo of a label</button>
-        <VoiceInput lang={jaToEn ? "ja-JP" : "en-US"} onText={setText} label="Speak" />
-        {text && <button className="tool" onClick={() => setText("")}>{Icon.close}Clear</button>}
+    <div className="tr">
+      <div className="dir">
+        <span>{jaToEn ? "日本語" : "English"}</span>
+        <button className="swap" onClick={swap} aria-label="Swap languages">{Icon.convert}</button>
+        <span>{jaToEn ? "English" : "日本語"}</span>
       </div>
-      <div className="tout" aria-live="polite">
-        {status && <p className="progress">{status}</p>}
-        {error && <p className="err" role="alert">{error}</p>}
-        {out && <p lang={to} className="answer">{out}</p>}
+      <div className="src">
+        <textarea lang={from} value={text} onChange={(e) => { viaVoice.current = false; setText(e.target.value); }} placeholder="…" aria-label="Text to translate" />
+        <div className="acts">
+          <button className="round" onClick={() => setCamera(true)} aria-label="Photo of a label">{Icon.camera}</button>
+          <VoiceInput lang={jaToEn ? "ja-JP" : "en-US"} onText={(t) => { viaVoice.current = true; setText(t); }} compact />
+          {text && <button className="round" onClick={() => setText("")} aria-label="Clear">{Icon.close}</button>}
+        </div>
       </div>
-      {camera && <CameraView onClose={() => setCamera(false)} onPhoto={(_b64, blob) => void onPhoto(blob)} status="Fill the frame with the text" />}
-    </>
+      <div className="out" aria-live="polite">
+        {error ? <p className="answer">{error}</p> : <p lang={to} className={`answer${out ? "" : " empty"}`}>{out || (status ? "…" : "")}</p>}
+        <div className="acts">
+          <button className={`round${talking ? " on" : ""}`} disabled={!out || !canSpeak} onClick={() => (talking ? (speechSynthesis.cancel(), setTalking(false)) : speak(out, to))} aria-label={talking ? "Stop" : "Read aloud"}>{talking ? Icon.stop : Icon.speaker}</button>
+          <button className={`round${copied ? " on" : ""}`} disabled={!out} onClick={copy} aria-label="Copy">{copied ? Icon.check : Icon.copy}</button>
+        </div>
+      </div>
+      {camera && <CameraView onClose={() => setCamera(false)} onPhoto={(_b64, blob) => void onPhoto(blob)} />}
+    </div>
   );
 }

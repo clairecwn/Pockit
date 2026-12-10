@@ -32,11 +32,11 @@ export function SearchScreen({ voice, busy, onSearch, onManual, onClose }: Props
     <div className="screen search" style={{ zIndex: 36 }}>
       <form className="searchbar" onSubmit={(e) => { e.preventDefault(); go(text); }}>
         <span className="ic">{Icon.search}</span>
-        <input autoFocus={!voice} enterKeyHint="search" placeholder="Brand and product" value={text} onChange={(e) => setText(e.target.value)} aria-label="Product" autoComplete="off" />
+        <input autoFocus={!voice} enterKeyHint="search" placeholder="Brand, product" value={text} onChange={(e) => setText(e.target.value)} aria-label="Product" autoComplete="off" />
         <VoiceInput lang="en-US" onText={(t) => { setText(t); go(t); }} compact autoStart={voice} />
         <button type="button" className="cancel" onClick={onClose}>Cancel</button>
       </form>
-      {busy && <p className="progress" role="status">Looking it up</p>}
+      {busy && <p className="progress" role="status">…</p>}
 
       {q ? (
         <ul className="sugg">
@@ -53,12 +53,11 @@ export function SearchScreen({ voice, busy, onSearch, onManual, onClose }: Props
           )}
           {popular.length > 0 && (
             <>
-              <h2 className="label">Cheaper in Japan right now</h2>
+              <h2 className="label">Trending</h2>
               <ul className="sugg">{popular.slice(0, 6).map((m) => <li key={m}><button onClick={() => go(m)}>{Icon.tag}<span>{m}</span></button></li>)}</ul>
             </>
           )}
-          <p className="tip">Try a brand and product, like “Biore UV Aqua Rich” or “Sony WF-1000XM5”. Shade or size helps.</p>
-          <button className="textlink" onClick={onManual}>No name? Just compare two prices</button>
+          <button className="textlink" onClick={onManual}>Enter prices only</button>
         </>
       )}
     </div>

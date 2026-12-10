@@ -4,14 +4,14 @@ import { ProductPic } from "../components/ui";
 import { useApp } from "../lib/app-context";
 import { cachedBuys, loadBuys } from "../lib/buys";
 import { money } from "../lib/format";
-import { shortShop } from "../lib/shops";
+import { tintFor } from "../lib/tint";
 
 const GROUPS: [string, string, string[]][] = [
   ["all", "All", []], ["beauty", "Beauty", ["makeup", "skincare"]],
-  ["electronics", "Electronics", ["electronics"]], ["fashion", "Fashion", ["shoes", "clothing", "bags"]],
+  ["tech", "Tech", ["electronics"]], ["wear", "Wear", ["shoes", "clothing", "bags"]],
 ];
 
-/** Products clearly cheaper in Japan than in Singapore shops, biggest saving first. One quick request; the last list shows instantly. */
+/** Cheaper in Japan than in Singapore shops, biggest saving first. One quick request; the last list shows instantly. */
 export function DealsScreen({ onOpen }: { onOpen: (b: BestBuy) => void }) {
   const { api, online } = useApp();
   const [buys, setBuys] = useState<BestBuy[]>(cachedBuys);
@@ -29,29 +29,24 @@ export function DealsScreen({ onOpen }: { onOpen: (b: BestBuy) => void }) {
 
   return (
     <>
-      <h1 className="title">Cheaper in Japan</h1>
-      <p className="lede">Checked against Singapore shops you can walk into</p>
+      <h1 className="title">Deals</h1>
       <div className="seg" role="tablist">
         {GROUPS.map(([g, label]) => <button key={g} role="tab" aria-selected={group === g} onClick={() => setGroup(g)}>{label}</button>)}
       </div>
-      <ol className="deals">
+      <ul className="grid deals">
         {shown.map((b) => (
-          <li key={b.brand + b.name}>
-            <button onClick={() => onOpen(b)}>
-              <span className="pic"><ProductPic src={b.imageUrl} alt="" /></span>
-              <span className="t">
-                <small>{b.brand}</small>
-                <b>{b.name}</b>
-                <span className="px num">{money(b.jpYen, "JPY")} here · {money(b.sgPrice, "SGD")} at {shortShop(b.sgShop)}</span>
-              </span>
-              <span className="save num">{b.savingPct}%<small>less</small></span>
+          <li key={b.brand + b.name} className="card">
+            <button style={{ width: "100%", textAlign: "left" }} onClick={() => { navigator.vibrate?.(5); onOpen(b); }}>
+              <span className="ph" style={{ background: tintFor(b.category) }}>{b.imageUrl ? <ProductPic src={b.imageUrl} alt="" /> : <span className="brandname">{b.brand}</span>}<span className="badge num">−{b.savingPct}%</span></span>
+              <b>{b.brand} {b.name}</b>
+              <span className="px num">{money(b.jpYen, "JPY")}<s>{money(b.sgPrice, "SGD")}</s></span>
             </button>
           </li>
         ))}
-        {state === "loading" && [0, 1, 2, 3].map((i) => <li key={i} className="skeleton" style={{ height: 88, margin: "12px 0" }} />)}
-      </ol>
-      {state === "error" && !buys.length && <p className="empty-text">Couldn't load deals. Check your connection and open this tab again.</p>}
-      {state === "ok" && !shown.length && <p className="empty-text">Nothing in this group is clearly cheaper in Japan right now.</p>}
+        {state === "loading" && [0, 1, 2, 3].map((i) => <li key={i} className="skeleton" style={{ aspectRatio: "1 / 1.25" }} />)}
+      </ul>
+      {state === "error" && !buys.length && <p className="empty-text">No connection</p>}
+      {state === "ok" && !shown.length && <p className="empty-text">Nothing here yet</p>}
     </>
   );
 }

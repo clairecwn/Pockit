@@ -10,7 +10,6 @@ const nameOf = (s: ScanLog) => {
   return [g.brand, g.name].filter(Boolean).join(" ") || "Unnamed item";
 };
 
-const VERDICT: Record<string, string> = { "buy-in-japan": "Cheaper in Japan", "buy-at-home": "Cheaper in Singapore", close: "About the same" };
 
 function useScans(version: number) {
   const [scans, setScans] = useState<ScanLog[] | null>(null);
@@ -19,19 +18,17 @@ function useScans(version: number) {
   return { scans, reload };
 }
 
-/** One line per check: photo, name, the verdict in words, the price. Optional delete. */
-function ScanRow({ s, onOpen, onDelete }: { s: ScanLog; onOpen: (s: ScanLog) => void; onDelete?: (s: ScanLog) => void }) {
+/** A check as a photo tile: price underneath, a short mark for which country was cheaper. */
+function ScanTile({ s, onOpen, onDelete }: { s: ScanLog; onOpen: (s: ScanLog) => void; onDelete?: (s: ScanLog) => void }) {
+  const mark = s.verdict === "buy-in-japan" ? <span className="badge hi">JP</span> : s.verdict === "buy-at-home" ? <span className="badge out">SG</span> : s.verdict === "close" ? <span className="badge out">=</span> : null;
   return (
-    <li className="scanrow">
-      <button className="main" onClick={() => onOpen(s)}>
-        <span className="thumb"><ProductPic src={s.imageUrl} /></span>
-        <span className="t">
-          <b>{nameOf(s)}</b>
-          <small className={s.verdict === "buy-in-japan" ? "yes" : undefined}>{VERDICT[s.verdict] ?? (s.jpPriceJpy == null ? "No price yet" : "Needs a Singapore price")}</small>
-        </span>
-        <span className="pr num">{s.jpPriceJpy != null ? money(s.jpPriceJpy, "JPY") : ""}</span>
+    <li className="card">
+      <button style={{ width: "100%", textAlign: "left" }} onClick={() => onOpen(s)}>
+        <span className="ph"><ProductPic src={s.imageUrl} />{mark}</span>
+        <b>{nameOf(s)}</b>
+        <span className="px num">{s.jpPriceJpy != null ? money(s.jpPriceJpy, "JPY") : "–"}</span>
       </button>
-      {onDelete && <button className="del" onClick={() => onDelete(s)} aria-label={`Delete ${nameOf(s)}`}>{Icon.trash}</button>}
+      {onDelete && <button className="x" onClick={() => onDelete(s)} aria-label={`Delete ${nameOf(s)}`}>{Icon.close}</button>}
     </li>
   );
 }
@@ -57,11 +54,11 @@ export function HomeScreen({ version, onScan, onType, onOpen, onSettings, onHist
         <span className="wordmark">pockit</span>
         <button className="iconbtn" onClick={onSettings} aria-label="Settings">{Icon.gear}</button>
       </header>
-      <h1 className="hero-q">Is it cheaper here,<br />or back home?</h1>
-      <div className="ask">
-        <button className="primary" onClick={onScan}>{Icon.camera}Scan a product</button>
-        <button className="q" onClick={() => onType(false)}>{Icon.search}<span>Search by name</span></button>
-        <button className="mic" onClick={() => onType(true)} aria-label="Say it">{Icon.mic}</button>
+      <div className="hero"><img src="/mascot/wave.webp" alt="" /></div>
+      <div className="actions">
+        <button className="round" onClick={() => onType(false)} aria-label="Search">{Icon.search}</button>
+        <button className="scanbtn" onClick={onScan}>{Icon.camera}Scan</button>
+        <button className="round" onClick={() => onType(true)} aria-label="Say it">{Icon.mic}</button>
       </div>
 
       {scans && scans.length > 0 && (
@@ -73,11 +70,11 @@ export function HomeScreen({ version, onScan, onType, onOpen, onSettings, onHist
             </div>
             {view === "recent" && <button className="textlink" onClick={() => setEditing((e) => !e)}>{editing ? "Done" : "Edit"}</button>}
           </div>
-          <ul className="scanlist">
-            {list.slice(0, 12).map((s) => <ScanRow key={s.id} s={s} onOpen={onOpen} onDelete={editing && view === "recent" ? (x) => void remove(x) : undefined} />)}
+          <ul className="grid">
+            {list.slice(0, 8).map((s) => <ScanTile key={s.id} s={s} onOpen={onOpen} onDelete={editing && view === "recent" ? (x) => void remove(x) : undefined} />)}
           </ul>
-          {view === "saved" && !list.length && <p className="empty-text">Tap the heart on a result to save it here.</p>}
-          {view === "recent" && scans.length > 12 && <button className="textlink" onClick={onHistory}>See all {scans.length}</button>}
+          {view === "saved" && !list.length && <p className="empty-text">Hearted items land here</p>}
+          {view === "recent" && scans.length > 8 && <button className="textlink" onClick={onHistory}>All {scans.length}</button>}
         </section>
       )}
     </>
@@ -106,10 +103,10 @@ export function HistoryScreen({ version, onOpen, onClose }: { version: number; o
       {[...days].map(([day, list]) => (
         <section key={day}>
           <h2 className="label">{day}{list[0]?.place ? ` · ${list[0].place.area}` : ""}</h2>
-          <ul className="scanlist">{list.map((s) => <ScanRow key={s.id} s={s} onOpen={onOpen} onDelete={(x) => void deleteScan(x.id).then(reload)} />)}</ul>
+          <ul className="grid">{list.map((s) => <ScanTile key={s.id} s={s} onOpen={onOpen} onDelete={(x) => void deleteScan(x.id).then(reload)} />)}</ul>
         </section>
       ))}
-      {scans && !scans.length && <p className="empty-text">Your checks will show up here.</p>}
+      {scans && !scans.length && <p className="empty-text">Nothing yet</p>}
     </>
   );
 }

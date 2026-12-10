@@ -3,15 +3,16 @@
   --font: "Figtree Variable", -apple-system, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --font-display: "Bricolage Grotesque Variable", "Figtree Variable", -apple-system, "Hiragino Sans", sans-serif;
 
-  --paper: #f6f4f0;   /* page */
+  --paper: #f4f1ec;   /* page */
   --white: #ffffff;   /* photos, sheets */
-  --ink: #141210;     /* text, primary buttons */
+  --ink: #1a1917;     /* text, primary buttons */
   --ink-2: #3f3a35;   /* secondary text, still strong */
   --ink-3: #6e675f;   /* meta only, 5:1 on paper */
   --line: rgb(20 18 16 / 0.12);
   --fill: rgb(20 18 16 / 0.05); /* pressed, selected */
-  --red: #b3202d;     /* hanko: cheaper in Japan, the scan lens */
-  --red-soft: rgb(179 32 45 / 0.08);
+  --red: #9a3b2e;     /* errors and delete only */
+  --butter: #ecdc92;  /* highlighter: the saving, the chosen shop */
+  --tint-makeup: #ecdad3; --tint-skincare: #dde3d4; --tint-tech: #d9dee4; --tint-wear: #e9ddcb; --tint-other: #e6e1d8;
   --focus: #1d4ed8;
 
   --r-s: 10px;
