@@ -33,6 +33,7 @@ export const GEMINI_MODEL = "gemini-3.5-flash";
 const FAST = { thinkingConfig: { thinkingLevel: "minimal" } };
 /** Used when the main model's free quota is used up; slower (about 4 s) but has its own quota. */
 export const GEMINI_FALLBACK = "gemini-3.5-flash-lite";
+let mainBlockedUntil = 0;
 const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 const Reply = z.object({
@@ -133,11 +134,22 @@ ${JSON.stringify(texts)}`;
   }
 
   private async generate(parts: unknown[], generationConfig: Record<string, unknown>): Promise<string> {
+    const retryable = (e: unknown) => e instanceof AppError && (e.status === 429 || e.status === 502 || e.status === 504);
+    // After the main model reports its quota is used up, go straight to the other one for a few minutes.
+    if (Date.now() >= mainBlockedUntil) {
+      try {
+        return await this.generateWith(GEMINI_MODEL, parts, generationConfig);
+      } catch (e) {
+        if (!retryable(e)) throw e;
+        if (e instanceof AppError && e.status === 429) mainBlockedUntil = Date.now() + 5 * 60_000;
+      }
+    }
     try {
-      return await this.generateWith(GEMINI_MODEL, parts, generationConfig);
+      return await this.generateWith(GEMINI_FALLBACK, parts, generationConfig);
     } catch (e) {
-      if (e instanceof AppError && (e.status === 429 || e.status === 502 || e.status === 504)) return this.generateWith(GEMINI_FALLBACK, parts, generationConfig);
-      throw e;
+      if (!retryable(e)) throw e;
+      await new Promise((r) => setTimeout(r, 600));
+      return this.generateWith(GEMINI_FALLBACK, parts, generationConfig);
     }
   }
 

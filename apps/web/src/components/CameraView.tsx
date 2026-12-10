@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { CameraError, captureJpeg, imageFileToJpeg, openCamera, parkCamera } from "../lib/camera";
+import { CameraError, captureJpeg, frameSignature, imageFileToJpeg, openCamera, parkCamera, signatureDiff } from "../lib/camera";
 import { Icon } from "./icons";
 
 const MAX_SHOTS = 4;
 
 interface Props {
   /** Called with every photo taken (front, back, price tag), as JPEG base64. */
-  onDone?: (jpegBase64: string[]) => void;
+  onDone?: (jpegBase64: string[], signature?: number[]) => void;
+  /** Called when the camera has been held steady on something, so identifying can start before the shutter is pressed. */
+  onSpeculate?: (frame: string, signature: number[]) => void;
   /** Single-shot mode (the translator): each photo is handed over at once. */
   onPhoto?: (jpegBase64: string, blob: Promise<Blob>) => void;
   /** Barcodes are read from the live picture; the frame at that moment comes along so a shelf tag in view is read too. */
@@ -21,7 +23,7 @@ interface Props {
  * Full-screen camera. Barcodes are read on their own; the shutter collects up to four photos of one product.
  * The stream is shared between visits, so reopening is instant and the phone does not ask for permission again.
  */
-export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status, busy }: Props) {
+export function CameraView({ onDone, onSpeculate, onPhoto, onBarcode, onClose, onType, status, busy }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -32,11 +34,15 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
   const onBarcodeRef = useRef(onBarcode);
   onBarcodeRef.current = onBarcode;
   const wantsBarcode = Boolean(onBarcode);
+  const onSpecRef = useRef(onSpeculate);
+  onSpecRef.current = onSpeculate;
+  const sigRef = useRef<number[] | null>(null); // signature of the picture when the shutter was last pressed
 
   // The picture is painted onto a full-screen canvas, so the live video element can never show up
   // at a smaller size or another shape while the phone settles its first frames.
   useEffect(() => {
     let stopScan: (() => void) | undefined;
+    let stopWatch: (() => void) | undefined;
     let cancelled = false;
     let raf = 0;
     const v = videoRef.current!;
@@ -69,6 +75,15 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
         v.srcObject = s;
         await v.play().catch(() => undefined);
         paint();
+        // Hold the camera steady on a product for about a second and the guess starts loading.
+        let last: number[] | null = null;
+        const watch = window.setInterval(() => {
+          if (!onSpecRef.current || !v.videoWidth) return;
+          const sig = frameSignature(v);
+          if (last && signatureDiff(last, sig) < 0.05) onSpecRef.current(captureJpeg(v, 640, 0.6).base64, sig);
+          last = sig;
+        }, 900);
+        stopWatch = () => window.clearInterval(watch);
         if (!wantsBarcode) return;
         const { createBarcodeScanner } = await import("../lib/barcode");
         if (!cancelled) stopScan = createBarcodeScanner().start(v, (c) => {
@@ -82,6 +97,7 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", fit);
       stopScan?.();
+      stopWatch?.();
       v.srcObject = null;
       parkCamera();
     };
@@ -93,6 +109,7 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
     if (!v?.videoWidth || busy || shots.length >= MAX_SHOTS) return;
     navigator.vibrate?.(10);
     const shot = captureJpeg(v);
+    if (shots.length === 0) sigRef.current = frameSignature(v);
     if (onPhoto) onPhoto(shot.base64, shot.blob);
     else add(shot.base64);
   };
@@ -120,7 +137,7 @@ export function CameraView({ onDone, onPhoto, onBarcode, onClose, onType, status
       <div className="bar">
         <button className="round" onClick={onClose} aria-label="Close camera">{Icon.close}</button>
         {shots.length > 0 && !busy && (
-          <button className="done" onClick={() => onDone?.(shots)} aria-label="Compare">{Icon.check}</button>
+          <button className="done" onClick={() => onDone?.(shots, shots.length === 1 ? (sigRef.current ?? undefined) : undefined)} aria-label="Compare">{Icon.check}</button>
         )}
       </div>
       {hint && <p className="hint" role="status">{hint}</p>}

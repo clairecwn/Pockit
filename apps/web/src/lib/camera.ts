@@ -10,7 +10,7 @@ export class CameraError extends Error {
 // and the picture appears at once. It is let go after a minute unused, or when the app is hidden.
 let live: MediaStream | null = null;
 let idle: ReturnType<typeof setTimeout> | undefined;
-const IDLE_MS = 60_000;
+const IDLE_MS = 180_000;
 
 function alive(s: MediaStream | null): s is MediaStream {
   return !!s && s.getVideoTracks().some((t) => t.readyState === "live");
@@ -77,4 +77,23 @@ export async function imageFileToJpeg(file: File, maxSide = 800, quality = 0.65)
   const base64 = c.toDataURL("image/jpeg", quality).split(",")[1] ?? "";
   const blob = new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("capture failed"))), "image/jpeg", 0.85));
   return { base64, blob };
+}
+
+/** A 16 x 16 grey thumbnail of the live picture, to tell whether the camera is still pointed at the same thing. */
+export function frameSignature(v: HTMLVideoElement): number[] {
+  const c = document.createElement("canvas");
+  c.width = c.height = 16;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(v, 0, 0, 16, 16);
+  const d = ctx.getImageData(0, 0, 16, 16).data;
+  const out: number[] = [];
+  for (let i = 0; i < d.length; i += 4) out.push((d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11) / 255);
+  return out;
+}
+
+/** 0 = identical, 1 = opposite. */
+export function signatureDiff(a: number[], b: number[]): number {
+  let t = 0;
+  for (let i = 0; i < a.length; i++) t += Math.abs(a[i]! - b[i]!);
+  return t / a.length;
 }

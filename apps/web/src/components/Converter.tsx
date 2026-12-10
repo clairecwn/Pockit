@@ -24,7 +24,7 @@ export function ConverterScreen() {
         <button className="swap" onClick={() => setFromYen((f) => !f)} aria-label={`Swap, now ${from} to ${to}`}>{Icon.swap}</button>
         <div className="to num">{out == null ? "–" : money(out, to)}</div>
         <p className="meta num">
-          {loading ? "Getting today's rate" : result ? `¥1,000 = ${money(1000 * result.rate.rate, home)} · rate of ${shortDate(result.rate.asOf)}${result.stale ? " (saved, offline)" : ""}` : "No rate yet. Connect once to get it"}
+          {loading ? "Getting today's rate" : result ? <>¥1,000 = {money(1000 * result.rate.rate, home)}<br />Rate of {shortDate(result.rate.asOf)}{result.stale ? " (saved, offline)" : ""}</> : "No rate yet. Connect once to get it"}
         </p>
       </div>
       <Keypad value={value} onChange={setValue} decimals={!fromYen} />

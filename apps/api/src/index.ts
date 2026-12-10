@@ -233,7 +233,7 @@ app.get(ENDPOINTS.outlets, async (c) => {
   const key = serperKey(c.env);
   const lat = q.lat != null ? Math.round(q.lat * 100) / 100 : undefined; // about 1 km: enough to sort branches
   const lng = q.lng != null ? Math.round(q.lng * 100) / 100 : undefined;
-  const list = await cached(defaultStore(), `v1:outlets:${q.country}:${q.shop.toLowerCase()}|${lat ?? ""},${lng ?? ""}`, 7 * 86_400, () =>
+  const list = await cached(defaultStore(), `v4:outlets:${q.country}:${q.shop.toLowerCase()}|${lat ?? ""},${lng ?? ""}`, 7 * 86_400, () =>
     searchOutlets(key, { shop: q.country === "sg" ? (retailerFor(q.shop)?.name ?? q.shop) : q.shop, country: q.country, lat, lng }),
   );
   return c.json(list);

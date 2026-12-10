@@ -6,6 +6,7 @@ import { TabBar, type TabId } from "./components/TabBar";
 import { describeError } from "./lib/api";
 import { useApp } from "./lib/app-context";
 import { usePersisted } from "./lib/persist";
+import { signatureDiff } from "./lib/camera";
 import { manualGuess } from "./lib/compare";
 import { DealsScreen } from "./screens/DealsScreen";
 import { HistoryScreen, HomeScreen } from "./screens/HomeScreen";
@@ -38,18 +39,28 @@ export function App() {
   const [page, setPage] = usePersisted<null | "settings" | "history">("page", null);
   const [version, setVersion] = useState(0); // bumps when a check closes so lists reload
   const locked = useRef(false);
+  // While the camera is held steady, the guess is already loading; if the photo that follows looks the same, it is used at once.
+  const spec = useRef<{ sig: number[]; guess: Promise<ProductGuess> } | null>(null);
+  const specCount = useRef(0);
+  const speculate = (frame: string, sig: number[]) => {
+    if (specCount.current >= 3 || (spec.current && signatureDiff(spec.current.sig, sig) < 0.1)) return;
+    specCount.current += 1;
+    const guess = api.identify({ images: [frame] });
+    spec.current = { sig, guess };
+    guess.catch(() => { if (spec.current?.guess === guess) spec.current = null; });
+  };
 
   const go = (t: TabId) => {
     setTab(t);
     setSeen((s) => new Set(s).add(t)); // tabs stay mounted once opened, so nothing is lost when switching
   };
 
-  const identify = useCallback(async (req: IdentifyRequest, fallback: ProductGuess, photoUrl: string | null) => {
+  const identify = useCallback(async (req: IdentifyRequest, fallback: ProductGuess, photoUrl: string | null, pre?: Promise<ProductGuess>) => {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     try {
-      setFlow({ step: "result", guess: await api.identify(req), notice: null, photoUrl });
+      setFlow({ step: "result", guess: await (pre ?? api.identify(req)).catch(() => api.identify(req)), notice: null, photoUrl });
     } catch (e) {
       setFlow({ step: "result", guess: fallback, notice: `Couldn't identify it (${describeError(e)}). Tap the name to fix it.`, photoUrl });
     } finally {
@@ -61,7 +72,7 @@ export function App() {
 
   const close = () => { setFlow(null); setVersion((v) => v + 1); };
   const open = (s: ScanLog) => setFlow({ step: "result", guess: s.userCorrectedGuess ?? s.guess, notice: null, photoUrl: null, existing: s });
-  const scan = () => setFlow({ step: "camera" });
+  const scan = () => { spec.current = null; specCount.current = 0; setFlow({ step: "camera" }); };
 
   return (
     <div className="app">
@@ -96,7 +107,11 @@ export function App() {
       {flow?.step === "camera" && (
         <CameraView busy={busy} status={busy ? "Reading your photos" : null} onClose={() => setFlow(null)} onType={() => { setFlow(null); setSearch({ voice: false }); }}
           onBarcode={(code, frame) => { navigator.vibrate?.(10); void identify({ barcode: code, images: frame ? [frame] : undefined }, manualGuess("", code), null); }}
-          onDone={(shots) => void identify({ images: shots }, manualGuess(""), `data:image/jpeg;base64,${shots[0]}`)}
+          onSpeculate={speculate}
+          onDone={(shots, sig) => {
+            const hit = shots.length === 1 && sig && spec.current && signatureDiff(spec.current.sig, sig) < 0.12 ? spec.current.guess : undefined;
+            void identify({ images: shots }, manualGuess(""), `data:image/jpeg;base64,${shots[0]}`, hit);
+          }}
         />
       )}
       {flow?.step === "result" && (

@@ -102,7 +102,7 @@ export function HistoryScreen({ version, onOpen, onClose }: { version: number; o
       <h1 className="title">History</h1>
       {[...days].map(([day, list]) => (
         <section key={day}>
-          <h2 className="label">{day}{list[0]?.place ? ` · ${list[0].place.area}` : ""}</h2>
+          <h2 className="label">{day}{list[0]?.place ? `, ${list[0].place.area}` : ""}</h2>
           <ul className="grid">{list.map((s) => <ScanTile key={s.id} s={s} onOpen={onOpen} onDelete={(x) => void deleteScan(x.id).then(reload)} />)}</ul>
         </section>
       ))}

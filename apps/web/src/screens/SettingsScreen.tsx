@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../components/icons";
 import { Toggle } from "../components/ui";
 import { useApp } from "../lib/app-context";
-import { listScans } from "../lib/db";
-import { exportScans } from "../lib/export";
+import { deleteScan, listScans } from "../lib/db";
 import { locate } from "../lib/location";
 import { HOME_CURRENCIES } from "../lib/settings";
 
@@ -11,7 +10,6 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const { settings, update } = useApp();
   const [pct, setPct] = useState(String(Math.round(settings.taxFreeRate * 1000) / 10));
   const [count, setCount] = useState(0);
-  const [msg, setMsg] = useState<string | null>(null);
   const [where, setWhere] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => { listScans().then((s) => setCount(s.length)).catch(() => undefined); }, []);
 
@@ -30,34 +28,56 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
       .then((p) => setWhere({ ok: true, text: `Near ${p.area}` }))
       .catch((e) => { setWhere({ ok: false, text: e instanceof Error ? e.message : "Location unavailable." }); update({ useLocation: false }); });
   };
-  const doExport = async () => {
-    try { setMsg((await exportScans()) === "shared" ? "Shared" : "Downloaded"); } catch { setMsg("Export failed"); }
+  const clearAll = async () => {
+    if (!confirm("Delete every check on this phone?")) return;
+    for (const x of await listScans()) await deleteScan(x.id).catch(() => undefined);
+    setCount(0);
   };
 
+  const chosen = Math.round(settings.taxFreeRate * 100);
   return (
-    <>
+    <div className="settings">
       <header className="head"><button className="iconbtn" onClick={onClose} aria-label="Back">{Icon.back}</button></header>
       <h1 className="title">Settings</h1>
-      <div className="rows" style={{ marginTop: 14 }}>
-        <div className="r">
-          <label htmlFor="home">Home currency</label>
-          <select id="home" className="field-inline" value={settings.homeCurrency} onChange={(e) => update({ homeCurrency: e.target.value })}>
-            {HOME_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
+
+      <section className="sgroup">
+        <h2>Home currency</h2>
+        <div className="chips">
+          {HOME_CURRENCIES.map((c) => (
+            <button key={c} className={`chip${settings.homeCurrency === c ? " on" : ""}`} onClick={() => update({ homeCurrency: c })} aria-pressed={settings.homeCurrency === c}>{c}</button>
+          ))}
         </div>
-        <div className="r">
-          <label htmlFor="tax">Tax back when tax-free<small>Japan's consumption tax is 10%. Rules change, so check at the till.</small></label>
-          <span className="field-inline"><input id="tax" inputMode="decimal" value={pct} onChange={(e) => onPct(e.target.value)} style={{ width: 36, border: 0, background: "none", textAlign: "right" }} />%</span>
+      </section>
+
+      <section className="sgroup">
+        <h2>Tax back</h2>
+        <div className="chips">
+          {[0, 8, 10].map((n) => (
+            <button key={n} className={`chip wide${chosen === n ? " on" : ""}`} onClick={() => { setPct(String(n)); update({ taxFreeRate: n / 100 }); }} aria-pressed={chosen === n}>{n}%</button>
+          ))}
+          <span className="chip wide custom"><input inputMode="decimal" aria-label="Custom tax back percent" placeholder="Other" value={[0, 8, 10].includes(chosen) ? "" : pct} onChange={(e) => onPct(e.target.value)} />%</span>
         </div>
-        <div className="r">
-          <span>Use my location<small style={where && !where.ok ? { color: "var(--red)" } : undefined}>{where?.text ?? "Finds shops and branches near you. Asked once; stays on this phone."}</small></span>
+      </section>
+
+      <section className="sgroup">
+        <div className="srow">
+          <div>
+            <h2>Location</h2>
+            <p style={where && !where.ok ? { color: "var(--red)" } : undefined}>{where?.text ?? (settings.useLocation ? "On" : "Off")}</p>
+          </div>
           <Toggle on={settings.useLocation} onChange={setLocation}><span className="sr">Use my location</span></Toggle>
         </div>
-        <div className="r">
-          <span>History<small>{count} {count === 1 ? "check" : "checks"} on this phone</small></span>
-          <button className="textlink" disabled={!count} onClick={doExport}>{msg ?? "Download"}</button>
+      </section>
+
+      <section className="sgroup">
+        <div className="srow">
+          <div>
+            <h2>History</h2>
+            <p>{count} {count === 1 ? "check" : "checks"}</p>
+          </div>
+          <button className="chip wide danger" disabled={!count} onClick={() => void clearAll()}>Delete all</button>
         </div>
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

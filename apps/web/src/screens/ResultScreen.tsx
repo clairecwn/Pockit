@@ -245,7 +245,7 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
               <div className="big num"><mark>{money(Math.abs(saving ?? 0), home)}</mark></div>
               <div className="what">{jpWins ? "Cheaper in Japan" : "Cheaper in Singapore"}<span className="badge">{Math.round((Math.abs(saving ?? 0) / homePrice!) * 100)}%</span></div>
               {lowerElsewhere && jpWins !== sgWins && (
-                <button className="alt" onClick={() => setPanel("jp")}>{Icon.tag}{money(lowerElsewhere.price, "JPY")} · {shortShop(lowerElsewhere.shop)}</button>
+                <button className="alt" onClick={() => setPanel("jp")}>{Icon.tag}<b>{money(lowerElsewhere.price, "JPY")}</b><span>{shortShop(lowerElsewhere.shop)}</span></button>
               )}
             </>
           )}
@@ -255,7 +255,8 @@ export function ResultScreen({ initial, notice, photoUrl, existing, yen: knownYe
           <button className={`side${jpWins ? " win" : sgWins ? " lose" : ""}`} onClick={() => setSheet("yen")}>
             <span className="lab">{store ? shortShop(store) : "Japan"}</span>
             <span className="amt num">{jpHome != null ? <mark>{money(jpHome, home)}</mark> : jpYen != null ? money(jpYen, "JPY") : <span className="add">Add</span>}</span>
-            {jpYen != null && <span className="loc num">{money(jpYen, "JPY")}{taxFree && hereHome != null && fx != null && jpYen * fx - hereHome > 0.005 ? " · tax-free" : ""}</span>}
+            {jpYen != null && <span className="loc num">{money(jpYen, "JPY")}</span>}
+            {jpYen != null && taxFree && settings.taxFreeRate > 0 && <span className="loc">Tax-free</span>}
           </button>
           <button className={`side r${sgWins ? " win" : jpWins ? " lose" : ""}`} onClick={() => setSheet("home")}>
             <span className="lab">Singapore</span>

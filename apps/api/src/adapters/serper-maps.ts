@@ -90,6 +90,11 @@ export async function searchNearby(
 }
 
 const SG_CENTRE = { lat: 1.3521, lng: 103.8198 };
+/** Listings that carry a chain's name but are not shops a shopper can walk into and buy from. */
+const NOT_A_SHOP_TYPE = /office|corporate|headquarter|education|school|college|training|developer|repair|service|warehouse|distribution|wholesale|manufactur|supplier|consult|agency|supermarket|grocery|restaurant|cafe|bank|clinic|hospital|hotel|storage|logistic/i;
+const NOT_A_SHOP_NAME = /\b(pte\.? ?ltd|co\.?,? ?ltd|llc|inc\.?|corporation|south asia|head ?office|service provider|reseller)\b|株式会社|有限会社|サービスプロバイダ|修理/i;
+export const isShop = (p: { title: string; type?: string | null }): boolean => !NOT_A_SHOP_TYPE.test(p.type ?? "") && !NOT_A_SHOP_NAME.test(p.title);
+
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9@]+/g, " ").trim().split(" ").filter((w) => w.length > 1);
 
 /**
@@ -106,7 +111,13 @@ export async function searchOutlets(
   const ll = centre ? `@${centre.lat},${centre.lng},${sg ? 11 : 14}z` : "@35.6812,139.7671,11z";
   const want = words(opts.shop);
   const list = await places(apiKey, sg ? `${opts.shop} Singapore` : opts.shop, ll, opts.country, f);
-  return list
+  // A chain's branches share one business type; anything else carrying the same word is a different business.
+  const shops = list.filter(isShop);
+  const counts = new Map<string, number>();
+  for (const p of shops) if (p.type) counts.set(p.type, (counts.get(p.type) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return shops
+    .filter((p) => !top || shops.length < 3 || !p.type || p.type === top)
     .filter((p) => (sg ? /singapore/i.test(p.address ?? "") : true))
     .filter((p) => { const have = words(p.title); return want.some((w) => have.includes(w)); })
     .map((p) => ({ ...toShop(p, 0), distanceM: !sg && centre ? distanceM(centre, { lat: p.latitude, lng: p.longitude }) : null }))

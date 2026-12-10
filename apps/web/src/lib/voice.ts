@@ -27,8 +27,22 @@ export const canRecord = (): boolean => typeof MediaRecorder !== "undefined" && 
 export interface Recording { stop: () => Promise<{ audio: string; mime: string } | null> }
 
 /** Starts recording the mic. `stop()` resolves with base64 audio, or null if nothing was captured. */
+let parked: MediaStream | null = null;
+let parkTimer = 0;
+async function micStream(): Promise<MediaStream> {
+  window.clearTimeout(parkTimer);
+  if (parked?.getAudioTracks().some((t) => t.readyState === "live")) return parked;
+  parked = await navigator.mediaDevices.getUserMedia({ audio: true });
+  return parked;
+}
+/** Keep the mic open for a few minutes after use so the phone does not ask for permission on every tap. */
+function parkMic(): void {
+  window.clearTimeout(parkTimer);
+  parkTimer = window.setTimeout(() => { parked?.getTracks().forEach((t) => t.stop()); parked = null; }, 180_000);
+}
+
 export async function startRecording(onSilence?: () => void): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const stream = await micStream();
   const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
   const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
   const chunks: Blob[] = [];
@@ -55,7 +69,7 @@ export async function startRecording(onSilence?: () => void): Promise<Recording>
   return {
     stop: () => new Promise((resolve) => {
       rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
+        parkMic();
         if (!chunks.length) return resolve(null);
         const blob = new Blob(chunks, { type: rec.mimeType || type || "audio/mp4" });
         const buf = new Uint8Array(await blob.arrayBuffer());
@@ -63,7 +77,7 @@ export async function startRecording(onSilence?: () => void): Promise<Recording>
         for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
         resolve({ audio: btoa(bin), mime: blob.type.split(";")[0] || "audio/mp4" });
       };
-      if (rec.state === "inactive") { stream.getTracks().forEach((t) => t.stop()); resolve(null); } else rec.stop();
+      if (rec.state === "inactive") { parkMic(); resolve(null); } else rec.stop();
     }),
   };
 }

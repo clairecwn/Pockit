@@ -42,7 +42,7 @@ async function areaName(lat: number, lng: number, f: typeof fetch): Promise<stri
 }
 
 const PLACE_KEY = "pockit.place";
-const PLACE_MAX_AGE = 15 * 60_000; // phones ask again for every request, so a recent fix is reused instead
+const PLACE_MAX_AGE = 3 * 3_600_000; // phones ask again for every request, so a recent fix is reused instead
 
 function recentPlace(): Place | null {
   try {
